@@ -215,7 +215,9 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .dstat-sub{font-size:12px;color:var(--sub);margin-top:3px}
 .dstat-sub .arr{font-weight:800;color:var(--dc,#22a45d)}
 .dstat-sub .arr.down{color:#e0645a}
-.dstat-spark{display:block;width:calc(100% + 32px);height:34px;margin:6px -16px -8px}
+/* 走势图作为卡片背景层：铺满卡片下半部、半透明，数字文字浮在上层不受影响 */
+.dstat-bg{position:absolute;left:0;right:0;bottom:0;width:100%;height:60%;z-index:0;pointer-events:none}
+.dstat-ic,.dstat-lb,.dstat-num,.dstat-sub{position:relative;z-index:1}
 .dstat.donut{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:linear-gradient(165deg,#fdfaf4,#f6efe3)}
 .dstat.donut .dstat-lb{margin:0 0 6px}
 .donut-sub{font-size:12px;color:var(--sub);margin-top:7px;line-height:1.5}
@@ -775,7 +777,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261130a',_verChecking=false;
+var APP_VER='20261130b',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1554,14 +1556,14 @@ function curPayYm(){
 function prevYm(ym){var y=parseInt(ym.slice(0,4),10),m=parseInt(ym.slice(5,7),10);m--;if(m<1){m=12;y--;}return y+'-'+p2(m);}
 function sparkSVG(vals,color,id){
   var mx=1,i;for(i=0;i<vals.length;i++)if(vals[i]>mx)mx=vals[i];
-  var W=100,H=30,pts=[];
-  for(var j=0;j<vals.length;j++)pts.push((j*(W/(vals.length-1))).toFixed(1)+' '+(H-3-(vals[j]/mx)*(H-8)).toFixed(1));
+  var W=100,H=60,pts=[];   /* 背景走势图：铺在卡片下半部，曲线更舒展 */
+  for(var j=0;j<vals.length;j++)pts.push((j*(W/(vals.length-1))).toFixed(1)+' '+(H-4-(vals[j]/mx)*(H-14)).toFixed(1));
   var line='M'+pts.join(' L');
-  return '<svg class="dstat-spark" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true">'
+  return '<svg class="dstat-bg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true">'
     +'<defs><linearGradient id="'+id+'" x1="0" y1="0" x2="0" y2="1">'
-    +'<stop offset="0" stop-color="'+color+'" stop-opacity=".38"/><stop offset="1" stop-color="'+color+'" stop-opacity="0"/></linearGradient></defs>'
+    +'<stop offset="0" stop-color="'+color+'" stop-opacity=".30"/><stop offset="1" stop-color="'+color+'" stop-opacity="0"/></linearGradient></defs>'
     +'<path d="'+line+' L'+W+' '+H+' L0 '+H+' Z" fill="url(#'+id+')"/>'
-    +'<path d="'+line+'" fill="none" stroke="'+color+'" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    +'<path d="'+line+'" fill="none" stroke="'+color+'" stroke-opacity=".6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
 function donutSVG(pct,size,id){
   var r=size/2-7,c=2*Math.PI*r,v=Math.max(0,Math.min(100,pct))/100*c;
@@ -1582,8 +1584,9 @@ function dashDelta(cur,prev,isMoney){
 function dashAgg(){
   var td=today(),ym=curYm(),pym=prevYm(ym);
   var d7=[],idx={},i,d;
-  for(i=6;i>=0;i--){d=new Date();d.setDate(d.getDate()-i);var ds=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());d7.push(ds);idx[ds]=6-i;}
-  var o7=[0,0,0,0,0,0,0],pay7=[0,0,0,0,0,0,0],shp7=[0,0,0,0,0,0,0],tdl7=[0,0,0,0,0,0,0];
+  for(i=29;i>=0;i--){d=new Date();d.setDate(d.getDate()-i);var ds=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());d7.push(ds);idx[ds]=29-i;}
+  var o7=[],pay7=[],shp7=[],tdl7=[];
+  for(i=0;i<30;i++){o7.push(0);pay7.push(0);shp7.push(0);tdl7.push(0);}   /* 近 30 天走势（卡片背景图用） */
   var mo=0,moPrev=0,mp=0,mpPrev=0,ms=0,msPrev=0;
   for(i=0;i<db.orders.length;i++){var sd=db.orders[i].shipDate||'';
     if(sd.slice(0,7)===ym)mo++;if(sd.slice(0,7)===pym)moPrev++;
@@ -1612,7 +1615,7 @@ function dashStatHTML(a){
   var h='<div class="dash-stats">';
   h+='<div class="dstat" style="--dc1:#eaf7ee;--dc2:#d2f0dd;--dc:#27a35c"><span class="dstat-ic">✅</span><span class="dstat-lb">今日待办</span>'
     +'<div class="dstat-num">'+a.open+'<small>项</small></div>'
-    +'<div class="dstat-sub"><span class="arr">↑</span> 今日新建 '+a.tdl7[6]+' 项</div>'
+    +'<div class="dstat-sub"><span class="arr">↑</span> 今日新建 '+a.tdl7[29]+' 项</div>'
     +sparkSVG(a.tdl7,'#27a35c','dsg-todo')+'</div>';
   h+='<div class="dstat" style="--dc1:#e8f1ff;--dc2:#d3e5ff;--dc:#2f7de1"><span class="dstat-ic">🧾</span><span class="dstat-lb">本月订单</span>'
     +'<div class="dstat-num">'+a.mo+'<small>笔</small></div>'
