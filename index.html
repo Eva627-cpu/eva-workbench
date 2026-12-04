@@ -222,7 +222,7 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .dstat.donut .dstat-lb{margin:0 0 6px}
 .donut-sub{font-size:12px;color:var(--sub);margin-top:7px;line-height:1.5}
 .donut-sub b{color:#1d1d1f}
-.dash-g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.dash-g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .dash-g2>.card{margin-bottom:16px}
 /* 卡片标题图标章 */
 .hd-ic{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.8);border:1px solid var(--accent-g1);display:inline-flex;align-items:center;justify-content:center;font-size:13.5px;margin-right:2px;vertical-align:middle}
@@ -238,7 +238,7 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .tag.st-doing{background:#e8f2ff;color:#1668c7}
 .tag.st-wait{background:#fff2df;color:#c2500a}
 /* 本周日程（左：按日安排；右：迷你月历） */
-.wsch{display:grid;grid-template-columns:1fr 212px;gap:14px;align-items:start}
+.wsch{display:grid;grid-template-columns:minmax(0,1fr) 212px;gap:14px;align-items:start}
 .wsch-row{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:12px}
 .wsch-row.today{background:var(--accent-soft)}
 .wsch-day{width:62px;font-weight:700;font-size:13px;color:#3a3a3c;flex-shrink:0}
@@ -776,7 +776,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261204a',_verChecking=false;
+var APP_VER='20261204b',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1771,25 +1771,25 @@ function povStockTxt(stock,per){
   if(!u)return fmtN(s)+'盒';
   return Math.floor(s/u)+'件'+(s%u)+'盒';
 }
-/* 产品一览（自销+OEM 合一表）：名称拼音首字母 → 规格 → 分类；年销量列点击看年度明细（明细缓存与原年度销量卡同口径） */
+/* 产品一览（仅 OEM，自销产品已按要求移除）：名称拼音首字母 → 规格；年销量列点击看年度明细（明细缓存与原年度销量卡同口径） */
 function prodOverviewHTML(){
   var y=String(viewState.salesYear||new Date().getFullYear());
   var yc=yearShipMap(y);
-  var list=povAgg().slice();
-  if(!list.length)return '<div class="empty">暂无产品</div>';
+  var list=povAgg().slice().filter(function(o){return o.cat==='OEM';});
+  if(!list.length)return '<div class="empty">暂无 OEM 产品</div>';
   /* 年度销量明细缓存（waveDetail 按产品档案逐条算，供点击下钻） */
-  var wr={'自销':[],'OEM':[]},i,c,pid;
+  var rows=[],i,pid;
   for(i=0;i<db.products.length;i++){
     var pp=db.products[i];
+    if(pp.cat!=='OEM')continue;
     var t=Math.floor((yc.map[pp.id+'|'+y]||0)/prodPerBox(pp));
-    if(t>0)wr[pp.cat==='OEM'?'OEM':'自销'].push({p:pp,total:t,agent:pp.agent||''});
+    if(t>0)rows.push({p:pp,total:t,agent:pp.agent||''});
   }
-  WAVE_CACHE['自销']={year:y,rows:wr['自销']};
-  WAVE_CACHE['OEM']={year:y,rows:wr['OEM']};
+  WAVE_CACHE['OEM']={year:y,rows:rows};
   var wIdx={};
-  for(c in wr)for(i=0;i<wr[c].length;i++)wIdx[wr[c][i].p.id]=i;
+  for(i=0;i<rows.length;i++)wIdx[rows[i].p.id]=i;
   var grand=0;
-  for(c in wr)for(i=0;i<wr[c].length;i++)grand+=wr[c][i].total;
+  for(i=0;i<rows.length;i++)grand+=rows[i].total;
   /* 聚合行销量 = 行内各产品档案件数之和；点击取行内第一个有明细的产品 */
   for(i=0;i<list.length;i++){
     var o=list[i],tot=0,click=-1,ck=o.cat==='OEM'?'OEM':'自销';
@@ -2557,9 +2557,6 @@ function renderDash(c){
       +manualTodoHTML()+'<div class="sec-title" style="margin-top:14px">今日动态</div>'+dashTimeline()+'</div></div>'
       +'</div>';
 
-    /* 产品一览（薄荷绿卡片：全部产品 + 年销量/订单件数/库存，点销量看年度明细） */
-    h+='<div class="card c-prod"><div class="card-hd"><h3><span class="hd-ic">💊</span>产品一览 · 销量/订单/库存</h3></div><div class="card-bd">'+prodOverviewHTML()+'</div></div>';
-
     /* 挂网价格维护（每周维价，每天手填；日期自动跟着本周滚动） */
     h+='<div class="card c-pw"><div class="card-hd"><h3><span class="hd-ic">📈</span>挂网价格维护</h3>'
       +'<div class="sp pw-nav">'
@@ -2569,6 +2566,9 @@ function renderDash(c){
       +'<button class="btn ghost sm" onclick="pwNav(\'now\')">回到本周</button>'
       +'</div></div><div class="card-bd" id="pwBody">'+pwBodyHTML()+'</div></div>';
     setTimeout(pwScrollToday,60);
+
+    /* 产品一览（薄荷绿卡片：OEM 产品 + 年销量/订单件数/库存，点销量看年度明细） */
+    h+='<div class="card c-prod"><div class="card-hd"><h3><span class="hd-ic">💊</span>产品一览 · 销量/订单/库存</h3></div><div class="card-bd">'+prodOverviewHTML()+'</div></div>';
 
     /* 月度回款（本周日程已上移与今日时间轴并排） */
     h+='<div class="card c-pay"><div class="card-hd"><h3><span class="hd-ic">💹</span>月度回款</h3></div><div class="card-bd">'+yearPayTrend()+'</div></div>';
