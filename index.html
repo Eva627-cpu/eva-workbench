@@ -821,7 +821,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261204g',_verChecking=false;
+var APP_VER='20261204h',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -977,14 +977,81 @@ var MODULES=[
 function getMod(key){for(var i=0;i<MODULES.length;i++)if(MODULES[i].key===key)return MODULES[i];return MODULES[0];}
 var cur='dash', viewState={};
 
+/* ================= 全链条联动提醒 =================
+   从 2026-12-05（OB_AUTO_FROM）之后的有效销售订单开始，全链条逐环节检查：
+   客户档案(收货人/电话/地址) → 产品档案(批准文号/剂型/开票价) → 销售订单(批号)
+   → 销售库存(批号对应生产日期/有效期) → 回款明细(已回款) → 出库单(已生成) → 物流(已录)
+   任何一环没完成，对应模块的左侧导览图标上显示红色数字徽标（桌面/手机共用） */
+function chainOrders(){
+  var out=[],seen={};
+  for(var i=0;i<db.orders.length;i++){
+    var o=db.orders[i];
+    if(String(normDate(o.shipDate)||'')<OB_AUTO_FROM)continue;
+    if(!seen[o.no]){seen[o.no]=1;out.push(o.no);}
+  }
+  return out;
+}
+function findCustOf(o){
+  var c=o.agentId?findCust(o.agentId):null;
+  if(!c){var nm=String(o.custName||o.agentName||'').trim();
+    if(nm)for(var i=0;i<db.customers.length;i++)if(db.customers[i].company===nm)return db.customers[i];}
+  return c;
+}
+function chainBatchOf(no){
+  var L=ordLines(no),i,j;
+  for(i=0;i<L.length;i++){
+    if(!L[i].pid||!L[i].batchNo)continue;
+    for(j=0;j<db.batches.length;j++){
+      var b=db.batches[j];
+      if(b.pid===L[i].pid&&b.batchNo===L[i].batchNo&&(b.prodDate||'').trim()&&(b.expire||'').trim())return true;
+    }
+  }
+  return false;
+}
+function chainN(key){
+  var nos=chainOrders();
+  if(!nos.length)return 0;
+  var n=0,seen={},i;
+  if(key==='cust'){                        /* 客户档案：收货人/电话/地址缺失或整档未建 */
+    for(i=0;i<nos.length;i++){
+      var o1=ordLine1(nos[i]);if(!o1)continue;
+      var c=findCustOf(o1);
+      var bad=!c||!String(c.contact||'').trim()||!String(c.phone||'').trim()||!String(c.addr||'').trim();
+      if(bad){var nm=c?c.id:String(o1.custName||o1.agentName||'未建档');if(!seen[nm]){seen[nm]=1;n++;}}
+    }
+    return n;
+  }
+  if(key==='prod'){                        /* 产品档案：批准文号/剂型/开票价缺失（出库单联动必需） */
+    for(i=0;i<nos.length;i++){
+      var L=ordLines(nos[i]);
+      for(var j=0;j<L.length;j++){
+        var p=L[j].pid?findProd(L[j].pid):null;
+        var bad2=!p||!String(p.approveNo||'').trim()||!String(p.dosage||'').trim()||!(Number(p.invoicePrice)>0);
+        if(bad2){var nm2=p?p.id:String(L[j].prodLabel||L[j].name||'未知');if(!seen[nm2]){seen[nm2]=1;n++;}}
+      }
+    }
+    return n;
+  }
+  for(i=0;i<nos.length;i++){
+    var no=nos[i];
+    if(key==='order'&&!(ordLine1(no)||{}).batchNo)n++;            /* 销售订单：缺批号 */
+    else if(key==='stock'&&!chainBatchOf(no))n++;                 /* 销售库存：批号无对应批次（生产日期/有效期） */
+    else if(key==='pay'&&!orderPaidCnt(no))n++;                   /* 回款明细：无匹配回款 */
+    else if(key==='print'&&!db.outbounds.some(function(x){return x.srcNo===no&&!(x.del);}))n++;  /* 出库单：未生成 */
+    else if(key==='ship'&&!db.shipments.some(function(x){return x.orderNo===no;}))n++;           /* 物流：无记录 */
+  }
+  return n;
+}
 function renderNav(){
   var h='';
   var conN=contractAlertRows().length;   /* 资料库徽标：OEM 合同 30 天内到期（含已过期）数量 */
+  var NB={doc:conN,cust:chainN('cust'),prod:chainN('prod'),order:chainN('order'),
+    stock:chainN('stock'),pay:chainN('pay'),print:chainN('print'),ship:chainN('ship')};
   for(var i=0;i<MODULES.length;i++){
     var m=MODULES[i];
     if(m.g){h+='<div class="nav-grp"><span>'+esc(m.g)+'</span></div>';continue;}
-    var badge=(m.key==='doc'&&conN>0)?'<span class="nav-badge">'+conN+'</span>':'';
-    h+='<a data-k="'+m.key+'" class="'+(cur===m.key?'active':'')+'"><span class="nav-ic">'+m.i+'</span><span>'+m.name+'</span>'+badge+'</a>';
+    var badge=NB[m.key]>0?'<span class="nav-badge">'+NB[m.key]+'</span>':'';
+    h+='<a data-k="'+m.key+'" class="'+(cur===m.key?'active':'')+'"><span class="nav-ic">'+m.i+badge+'</span><span>'+m.name+'</span></a>';
   }
   document.getElementById('nav').innerHTML=h;
   var as=document.querySelectorAll('#nav a');
