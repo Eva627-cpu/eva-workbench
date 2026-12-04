@@ -504,8 +504,9 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .ob-tbl td.l,.ob-tbl th.l{text-align:left}
 .ob-tbl tfoot td{padding:3px}
 .ob-foot{margin-top:auto;font-size:9.5pt;line-height:1.55;padding-top:4px}
-.ob-foot .frow{display:flex;gap:26px;flex-wrap:nowrap;white-space:nowrap}
+.ob-foot .frow{display:flex;gap:26px;flex-wrap:nowrap;white-space:nowrap;justify-content:space-between}
 .ob-foot .flast{display:flex;justify-content:space-between;white-space:nowrap}
+.ob-tbl td.r,.ob-tbl th.r{text-align:right}
 #printArea{display:none}
 @media print{
   body>*:not(#printArea){display:none!important}
@@ -810,7 +811,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261204c',_verChecking=false;
+var APP_VER='20261204d',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1671,15 +1672,15 @@ function obPageHTML(r,rows,pi,pn,sub,total){
       var amt=obAmtOf(row);
       h+='<tr><td class="l">'+esc(row.name)+'</td><td>'+esc(row.approveNo||'')+'</td><td>'+esc(row.spec||'')+'</td>'
         +'<td>'+esc(row.pack||'')+'</td><td>'+esc(row.dosage||'')+'</td><td>'+esc(row.unit||'盒')+'</td>'
-        +'<td>'+esc(row.qty||'')+'</td><td>'+(Number(row.price)>0?fmtM(Number(row.price)):'')+'</td>'
-        +'<td>'+(amt>0?fmtM(amt):'')+'</td><td>'+esc(row.batchNo||'')+'</td><td>'+esc(row.prodDate||'')+'</td><td>'+esc(row.expire||'')+'</td></tr>';
+        +'<td>'+esc(row.qty||'')+'</td><td class="r">'+(Number(row.price)>0?fmtM(Number(row.price)):'')+'</td>'
+        +'<td class="r">'+(amt>0?fmtM(amt):'')+'</td><td>'+esc(row.batchNo||'')+'</td><td>'+esc(row.prodDate||'')+'</td><td>'+esc(row.expire||'')+'</td></tr>';
     }else{
       h+='<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
     }
   }
   h+='</tbody><tfoot><tr><td colspan="6" class="l">金额合计大写：'+numCNY(total)+'</td>'
     +'<td colspan="3" class="l">总计：'+fmtM(total)+' 元</td>'
-    +'<td colspan="2">本页小计</td><td>'+(sub>0?fmtM(sub):'')+'</td></tr></tfoot></table>'
+    +'<td colspan="2">本页小计</td><td class="r">'+(sub>0?fmtM(sub):'')+'</td></tr></tfoot></table>'
     +'<div class="ob-foot">'
     +'<div class="frow"><span>销售员 '+esc(st.sale||'')+'</span><span>开票员 '+esc(st.ticket||'')+'</span><span>发货员 '+esc(st.shipper||'')+'</span><span>复核员 '+esc(st.check||'')+'</span></div>'
     +'<div>生产企业（上市许可持有人）：'+OB_COMPANY+'</div>'
@@ -1737,6 +1738,7 @@ function renderPrint(box){
   h+='<div class="card"><div class="card-hd"><h3><span class="hd-ic">🖨️</span>出库单编辑</h3><div class="sp">'
     +'<button class="btn pri sm" onclick="obSaveRec()">保存</button>'
     +'<button class="btn sm" onclick="obDoPrint()">打印</button>'
+    +'<button class="btn sm" onclick="obExportExcel()">导出Excel</button>'
     +'<button class="btn ghost sm" onclick="obNew()">新建出库单</button>'
     +'</div></div><div class="card-bd ob-edit">';
   h+='<div class="ob-fm">'
@@ -1771,6 +1773,7 @@ function renderPrint(box){
       +'<td>'+((r.rows||[]).filter(function(x){return x&&x.name;}).length)+'</td>'
       +'<td>'+fmtM(obTotalOf(r))+'</td><td>'+pn2+'</td>'
       +'<td><button class="btn sm" onclick="obLoad(\''+r.id+'\');obDoPrint()">打印</button> '
+      +'<button class="btn ghost sm" onclick="obExportExcelById(\''+r.id+'\')">导出</button> '
       +'<button class="btn ghost sm" onclick="obLoad(\''+r.id+'\')">编辑</button> '
       +'<button class="btn ghost sm" onclick="obDelRec(\''+r.id+'\')">删除</button></td></tr>';
   }
@@ -1908,6 +1911,116 @@ function obDoPrint(){
   if(!pa){pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa);}
   pa.innerHTML=obPagesHTML(OB);
   setTimeout(function(){window.print();},60);
+}
+/* ---- 销售订单保存/导入后自动生成出库单明细（同订单号唯一一张，重复保存只更新不重开） ---- */
+function obRowFromOrder(o){
+  var p=findProd(o.pid);
+  var r=obRowBlank();
+  r.pid=o.pid||'';
+  r.name=p?p.name:(o.prodLabel||'');
+  r.approveNo=p?(p.approveNo||''):'';
+  r.spec=p?p.spec||'':'';
+  r.pack=p?(p.perBox||prodPerBox(p)||''):'';
+  r.dosage=p?(p.dosage||''):'';
+  r.unit='盒';
+  r.qty=(Number(o.qtyUnits)||Number(o.qtyBoxes)||0)>0?(Number(o.qtyUnits)||Number(o.qtyBoxes)):'';
+  r.price=(Number(o.invoicePrice)||0)?Number(o.invoicePrice):'';
+  r.batchNo=o.batchNo||'';
+  if(r.pid&&r.batchNo){
+    for(var k=0;k<db.batches.length;k++){var b=db.batches[k];
+      if(b.pid===r.pid&&b.batchNo===r.batchNo){
+        r.prodDate=b.prodDate?String(b.prodDate).replace(/-/g,''):'';
+        r.expire=b.expire?String(b.expire).replace(/-/g,''):'';
+        break;
+      }}
+  }
+  return r;
+}
+function obAutoFromOrders(orderNo){
+  var list=db.orders.filter(function(o){return o.no===orderNo;});
+  if(!list.length)return;
+  var o1=list[0];
+  var cust=db.customers.filter(function(c){return (o1.custName&&c.company===o1.custName)||(o1.agentId&&c.id===o1.agentId);})[0]||null;
+  var rows=[];
+  for(var i=0;i<list.length;i++){var o=list[i];if((Number(o.qtyUnits)||Number(o.qtyBoxes)||0)>0)rows.push(obRowFromOrder(o));}
+  if(!rows.length)return;
+  var rec=null;
+  for(var k=0;k<(db.outbounds||[]).length;k++)if(db.outbounds[k].srcNo===orderNo)rec=db.outbounds[k];
+  if(!rec){rec={id:uid(),srcNo:orderNo,no:obNextNo()};db.outbounds.push(rec);}
+  rec.shipDate=o1.shipDate||today();
+  rec.saleDate=rec.shipDate;   /* 销售日期同发货日期 */
+  rec.custName=o1.custName||o1.agentName||'';
+  rec.addr=cust?(cust.addr||''):'';
+  rec.rows=rows;
+  rec.staff={sale:OB_DEFAULT_STAFF.sale,ticket:OB_DEFAULT_STAFF.ticket,shipper:OB_DEFAULT_STAFF.shipper,check:OB_DEFAULT_STAFF.check};
+  touch(rec);
+}
+/* ---- 导出 Excel（.xls，内置 24cm×14cm 打印版式，Excel 打开即可直接打印） ---- */
+function obExcelPageHTML(r,rows,pi,pn,sub,total){
+  var st=r.staff||{};
+  var h='<table style="border:none;width:100%;table-layout:fixed">'
+    +'<tr><td style="border:none;font-size:16pt;font-weight:bold;text-align:center" colspan="3">'+OB_COMPANY+'产品出库单（随货同行单）</td></tr>'
+    +'<tr style="height:16pt"><td style="border:none;width:55%">收货单位：'+esc(r.custName||'')+'</td><td style="border:none;width:22%">发货日期：'+esc(r.shipDate||'')+'</td><td style="border:none;width:23%">单号：'+esc(r.no||'')+'</td></tr>'
+    +'<tr style="height:16pt"><td style="border:none">收货地址：'+esc(r.addr||'')+'</td><td style="border:none"></td><td style="border:none">销售日期：'+esc(r.saleDate||'')+'</td></tr>'
+    +'</table>'
+    +'<table class="xt"><colgroup>'
+    +'<col style="width:12.5%"><col style="width:13.5%"><col style="width:10%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:4.5%">'
+    +'<col style="width:6.5%"><col style="width:7.5%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:8%">'
+    +'</colgroup><thead><tr style="height:14pt"><th style="text-align:left">药品通用名称</th><th>批准文号</th><th>规格</th><th>件装量</th><th>剂型</th><th>单位</th><th>数量</th><th>单价</th><th>金额</th><th>批号</th><th>生产日期</th><th>有效期至</th></tr></thead><tbody>';
+  for(var i=0;i<OB_PPAGE;i++){
+    var row=rows[pi*OB_PPAGE+i];
+    if(row&&row.name){
+      var amt=obAmtOf(row);
+      h+='<tr style="height:19pt"><td style="text-align:left">'+esc(row.name)+'</td><td>'+esc(row.approveNo||'')+'</td><td>'+esc(row.spec||'')+'</td>'
+        +'<td>'+esc(row.pack||'')+'</td><td>'+esc(row.dosage||'')+'</td><td>'+esc(row.unit||'盒')+'</td>'
+        +'<td>'+esc(row.qty||'')+'</td><td style="text-align:right">'+(Number(row.price)>0?fmtM(Number(row.price)):'')+'</td>'
+        +'<td style="text-align:right">'+(amt>0?fmtM(amt):'')+'</td><td>'+esc(row.batchNo||'')+'</td><td>'+esc(row.prodDate||'')+'</td><td>'+esc(row.expire||'')+'</td></tr>';
+    }else{
+      h+='<tr style="height:19pt"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+    }
+  }
+  h+='</tbody><tfoot><tr style="height:16pt"><td colspan="6" style="text-align:left">金额合计大写：'+numCNY(total)+'</td>'
+    +'<td colspan="3" style="text-align:left">总计：'+fmtM(total)+' 元</td>'
+    +'<td colspan="2">本页小计</td><td style="text-align:right">'+(sub>0?fmtM(sub):'')+'</td></tr></tfoot></table>'
+    +'<table style="border:none;width:100%;font-size:9.5pt">'
+    +'<tr style="height:15pt"><td style="border:none;width:25%">销售员 '+esc(st.sale||'')+'</td><td style="border:none;width:25%">开票员 '+esc(st.ticket||'')+'</td><td style="border:none;width:25%">发货员 '+esc(st.shipper||'')+'</td><td style="border:none;width:25%">复核员 '+esc(st.check||'')+'</td></tr>'
+    +'<tr style="height:15pt"><td colspan="4" style="border:none">生产企业（上市许可持有人）：'+OB_COMPANY+'</td></tr>'
+    +'<tr style="height:15pt"><td colspan="4" style="border:none">地址：'+OB_ADDR+'　电话：'+OB_TEL+'</td></tr>'
+    +'<tr style="height:15pt"><td colspan="2" style="border:none">药品特殊药品：非质量问题概不退换！</td><td colspan="2" style="border:none;text-align:right">此单为公司出库专用票据　第'+(pi+1)+'页 共'+pn+'页</td></tr>'
+    +'</table>';
+  return h;
+}
+function obExcelPagesHTML(r){
+  var rows=(r.rows||[]).filter(function(x){return x&&x.name;});
+  var total=obTotalOf(r);
+  var pn=Math.max(1,Math.ceil(rows.length/OB_PPAGE));
+  var h='';
+  for(var p=0;p<pn;p++){
+    var sub=0;
+    for(var i=p*OB_PPAGE;i<Math.min((p+1)*OB_PPAGE,rows.length);i++)sub+=obAmtOf(rows[i]);
+    if(p>0)h+='<br style="mso-special-character:line-break;page-break-before:always">';
+    h+=obExcelPageHTML(r,rows,p,pn,Math.round(sub*1000)/1000,total);
+  }
+  return h;
+}
+function obExportExcel(rec){
+  var r=rec||null;
+  if(!r){if(!obSaveRec(true))return;r=OB;}
+  var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"/>'
+    +'<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>'+esc(r.no||'出库单')+'</x:Name>'
+    +'<x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->'
+    +'<style>@page{size:24cm 14cm;margin:0.7cm}body{font-family:SimSun,serif;color:#000}'
+    +'.xt{border-collapse:collapse;width:100%;table-layout:fixed}.xt th,.xt td{border:1px solid #000;font-size:9pt;text-align:center;padding:2px 3px}.xt th{font-weight:bold}'
+    +'</style></head><body>'+obExcelPagesHTML(r)+'</body></html>';
+  var blob=new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=(r.no||'出库单')+'.xls';
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(a.href);},500);
+}
+function obExportExcelById(id){
+  for(var i=0;i<(db.outbounds||[]).length;i++)if(db.outbounds[i].id===id){obExportExcel(db.outbounds[i]);return;}
 }
 
 /* ================= 首页仪表盘 · 奶油风（统计卡 / 今日时间轴 / 本周日程） =================
@@ -3770,6 +3883,7 @@ function saveOrderForm(){
       tax:Number(it.tax)||0,refund:Number(it.refund)||0,gift:it.gift?1:0,payMethod:payMethod,note:note,
       polId:polId,polText:polText});
   });
+  obAutoFromOrders(no);   /* 销售订单保存后自动生成/更新对应出库单明细 */
   save();closeModal();render();
 }
 /* ---- 订单政策：发货日期在政策有效期内、客户/代理商匹配的政策自动列入下拉；
@@ -4145,7 +4259,7 @@ function importOrderExcel(input){
         if(map[hc])headMap[j]=map[hc];
       }
       var NUM=['qtyBoxes','qtyUnits','basePrice','supplyPrice','invoicePrice','amount','rebate','tax','refund'];
-      var added=0,healed=0,skip=0,histN=0,skipMsg=[],shortMsg={};
+      var added=0,healed=0,skip=0,histN=0,skipMsg=[],shortMsg={},_impNos={};
       for(var k=headRow+1;k<json.length;k++){
         var rr=json[k];if(!rr)continue;
         var rec={},any=false;
@@ -4192,7 +4306,9 @@ function importOrderExcel(input){
         if(shrt2>0)shortMsg[prodLabel(p)]=1;
         if(normDate(rec.shipDate)<STOCK_CUTOFF)histN++;
         added++;
+        _impNos[no]=1;
       }
+      (function(){var ks=Object.keys(_impNos);for(var q=0;q<ks.length;q++)obAutoFromOrders(ks[q]);})();   /* 导入的销售订单也自动生成对应出库单 */
       save();
       if(input)input.value='';
       var msg='';
