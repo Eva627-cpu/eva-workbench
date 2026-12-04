@@ -138,7 +138,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","SF Pro Text","Pin
 .nav a{gap:10px;border-radius:12px;margin:2px 9px;padding:10px 13px;color:#3c3c43;transition:all .18s}
 .nav a:hover{background:rgba(0,0,0,.05);color:#1d1d1f}
 .nav a.active{background:linear-gradient(135deg,var(--accent-b) 0%,var(--accent-b2) 100%);color:#fff;box-shadow:0 3px 10px rgba(0,0,0,.10)}
-.nav .nav-ic{font-size:17px;width:22px;text-align:center;flex-shrink:0}
+.nav .nav-ic{font-size:17px;width:22px;text-align:center;flex-shrink:0;position:relative}
+/* 资料库合同到期徽标：锚在图标右上角，桌面侧栏/手机底栏通用 */
+.nav-badge{position:absolute;top:-5px;right:-9px;background:#e5484d;color:#fff;font-size:10px;font-weight:700;min-width:16px;height:16px;line-height:16px;text-align:center;border-radius:8px;padding:0 4px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .topbar{position:sticky;top:0;z-index:50;background:linear-gradient(90deg,var(--accent-soft) 0%,rgba(255,255,255,.86) 72%);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--accent-g1);padding:13px 24px}
 .topbar h2{font-size:17px;letter-spacing:.3px}
 .topbar h2::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:linear-gradient(135deg,var(--accent-g1),var(--accent));margin-right:9px;vertical-align:2px}
@@ -819,7 +821,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261204f',_verChecking=false;
+var APP_VER='20261204g',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -977,10 +979,12 @@ var cur='dash', viewState={};
 
 function renderNav(){
   var h='';
+  var conN=contractAlertRows().length;   /* 资料库徽标：OEM 合同 30 天内到期（含已过期）数量 */
   for(var i=0;i<MODULES.length;i++){
     var m=MODULES[i];
     if(m.g){h+='<div class="nav-grp"><span>'+esc(m.g)+'</span></div>';continue;}
-    h+='<a data-k="'+m.key+'" class="'+(cur===m.key?'active':'')+'"><span class="nav-ic">'+m.i+'</span><span>'+m.name+'</span></a>';
+    var badge=(m.key==='doc'&&conN>0)?'<span class="nav-badge">'+conN+'</span>':'';
+    h+='<a data-k="'+m.key+'" class="'+(cur===m.key?'active':'')+'"><span class="nav-ic">'+m.i+'</span><span>'+m.name+'</span>'+badge+'</a>';
   }
   document.getElementById('nav').innerHTML=h;
   var as=document.querySelectorAll('#nav a');
@@ -3161,17 +3165,10 @@ function renderDash(c){
     /* 月度回款（本周日程已上移与今日时间轴并排） */
     h+='<div class="card c-pay"><div class="card-hd"><h3><span class="hd-ic">💹</span>月度回款</h3></div><div class="card-bd">'+yearPayTrend()+'</div></div>';
 
-    /* 政策提醒 | 合同到期提醒（有内容才显示，双列排布） */
+    /* 政策提醒（有内容才显示，通栏）；合同到期预警改在左侧导览「资料库」徽标提示数字 */
     var paHTML=policyAlertHTML();
-    var oemCnt=0;
-    for(var oi=0;oi<db.products.length;oi++)if(db.products[oi].cat==='OEM')oemCnt++;
-    if(paHTML||oemCnt){
-      h+='<div class="dash-g2">'
-        +(paHTML?'<div class="card c-pol"><div class="card-hd"><h3><span class="hd-ic">⚠️</span>政策提醒</h3><div class="sp"><span class="tag warn">需关注</span></div></div><div class="card-bd">'+paHTML+'</div></div>':'')
-        +(oemCnt?'<div class="card c-con"><div class="card-hd"><h3><span class="hd-ic">📜</span>合同到期提醒</h3>'
-          +(function(){var ar=contractAlertRows();return ar.length?'<span class="sp"><span class="tag warn">'+ar.length+' 个临近到期</span></span>':'';})()
-          +'</div><div class="card-bd">'+contractAlertHTML()+'</div></div>':'')
-        +'</div>';
+    if(paHTML){
+      h+='<div class="card c-pol"><div class="card-hd"><h3><span class="hd-ic">⚠️</span>政策提醒</h3><div class="sp"><span class="tag warn">需关注</span></div></div><div class="card-bd">'+paHTML+'</div></div>';
     }
 
     if(!db.customers.length&&!db.products.length){
@@ -3578,7 +3575,7 @@ function openProdForm(id){
     {key:'supplyPrice',label:'供货价',type:'number'},
     {key:'invoicePrice',label:'开票价',type:'number'},
     {key:'netPrice',label:'挂网价格',type:'number'},
-    {key:'contractEnd',label:'销售合同到期日',type:'date',hint:'仅 OEM 产品填写；到期前 30 天首页会自动提醒，并可在本产品「资料」里上传合同电子版'}
+    {key:'contractEnd',label:'销售合同到期日',type:'date',hint:'仅 OEM 产品填写；到期前 30 天左侧导览「资料库」会显示提醒数字，并可在本产品「资料」里上传合同电子版'}
   ];
   var vals=r?{cat:(r.cat==='自销'||r.cat==='OEM')?r.cat:'',custCat:r.custCat,agent:r.agent,custName:r.custName,name:r.name,spec:r.spec,brand:r.brand,approveNo:r.approveNo,dosage:r.dosage,basePrice:r.basePrice,supplyPrice:r.supplyPrice,invoicePrice:r.invoicePrice,netPrice:r.netPrice,contractEnd:r.contractEnd}:{};
   openForm(id?'编辑产品':'新增产品',fields,vals,function(v){
@@ -7189,13 +7186,13 @@ function prodDocsBody(id){
   if(!p)return '<div class="doc-empty">产品不存在（可能已在其他设备删除）</div>';
   var isOem=(p.cat==='OEM');
   var h='<div class="doc-sub" style="margin-bottom:12px">产品分类：<b>'+esc(p.cat||'—')+'</b>　'
-    +(isOem?'OEM 产品可上传「销售合同」与「产品资料」，并登记合同到期日（到期前 30 天首页预警）':'自销产品只上传「产品资料」')+'</div>';
+    +(isOem?'OEM 产品可上传「销售合同」与「产品资料」，并登记合同到期日（到期前 30 天在左侧导览「资料库」显示提醒数字）':'自销产品只上传「产品资料」')+'</div>';
   h+='<div class="up-prog doc-prog"></div>';
   if(isOem){
     h+='<div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px">'
       +'<div style="margin-bottom:10px"><label style="display:block;font-size:12.5px;color:var(--sub);margin-bottom:5px">销售合同到期日</label>'
       +'<input type="date" value="'+esc(p.contractEnd||'')+'" onchange="saveContractEnd(\''+id+'\',this.value)" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px">'
-      +'<div class="doc-sub" style="margin-top:5px">到期前 30 天会在首页「合同到期提醒」中预警</div></div>'
+      +'<div class="doc-sub" style="margin-top:5px">到期前 30 天左侧导览「资料库」会显示红色提醒数字</div></div>'
       +'<div style="margin-bottom:8px"><b>销售合同</b>　<span class="doc-sub">共 '+docCount('prod',id,'contract')+' 份</span></div>'
       +docUpZone('prod','contract',id)
       +docGridHTML(docsOf('prod',id,'contract'),'暂无销售合同，点击上方「上传压缩包 / 上传图片」上传电子版')
@@ -7923,12 +7920,15 @@ function renderDoc(c){
   setPage(getMod('doc'),function(root){
     var first=docsOf('first','','first');
     var nc=docsOf('prod',undefined,'contract').length,nm=docsOf('prod',undefined,'material').length;
+    var ar=contractAlertRows();
+    var conCard=ar.length?'<div class="card c-con"><div class="card-hd"><h3><span class="hd-ic">📜</span>合同到期提醒</h3><div class="sp"><span class="tag warn">'+ar.length+' 个临近到期</span></div></div><div class="card-bd">'+contractAlertHTML()+'</div></div>':'';
     root.innerHTML=
       toolBar([
         '<input class="search" id="docSearch" placeholder="搜索文件名 / 产品名称">',
         '<span style="margin-left:auto"></span>',
         '<span class="doc-sub">企业首营 '+first.length+' 份　·　销售合同 '+nc+' 份　·　产品资料 '+nm+' 份</span>'
       ])+
+      conCard+
       '<div class="card"><div class="card-hd"><h3>企业首营资料</h3></div><div class="card-bd">'
       +'<div class="doc-sub" style="margin-bottom:10px">公司对外提供的首营资质电子版：可上传<b>整体压缩包</b>一次给全套，也可按类别上传<b>具体内容图片</b>。上传后自动存入云端，其他设备打开即可下载。</div>'
       +docUpZone('first','first','','<span class="doc-sub" style="flex:0 0 auto">资料类别</span>'+firstCatSelectHTML())
