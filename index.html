@@ -811,7 +811,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261204d',_verChecking=false;
+var APP_VER='20261204e',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1651,7 +1651,8 @@ function numCNY(n){
     if(jiao>0)t=digit[jiao]+'角';else if(intS!=='0')t='零';
     if(fen>0)t+=digit[fen]+'分';
   }
-  return head+t;
+  var s=head+t;
+  return Number(n)<0?'负'+s:s;   /* 负数出库单（差价）金额大写带「负」前缀 */
 }
 /* ---- 打印页面构建：一页 12 行明细 + 表尾（本页小计/总计/大写）+ 落款 ---- */
 function obPageHTML(r,rows,pi,pn,sub,total){
@@ -1672,15 +1673,15 @@ function obPageHTML(r,rows,pi,pn,sub,total){
       var amt=obAmtOf(row);
       h+='<tr><td class="l">'+esc(row.name)+'</td><td>'+esc(row.approveNo||'')+'</td><td>'+esc(row.spec||'')+'</td>'
         +'<td>'+esc(row.pack||'')+'</td><td>'+esc(row.dosage||'')+'</td><td>'+esc(row.unit||'盒')+'</td>'
-        +'<td>'+esc(row.qty||'')+'</td><td class="r">'+(Number(row.price)>0?fmtM(Number(row.price)):'')+'</td>'
-        +'<td class="r">'+(amt>0?fmtM(amt):'')+'</td><td>'+esc(row.batchNo||'')+'</td><td>'+esc(row.prodDate||'')+'</td><td>'+esc(row.expire||'')+'</td></tr>';
+        +'<td>'+esc(row.qty||'')+'</td><td class="r">'+(Number(row.price)?fmtM(Number(row.price)):'')+'</td>'
+        +'<td class="r">'+(amt?fmtM(amt):'')+'</td><td>'+esc(row.batchNo||'')+'</td><td>'+esc(row.prodDate||'')+'</td><td>'+esc(row.expire||'')+'</td></tr>';
     }else{
       h+='<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
     }
   }
   h+='</tbody><tfoot><tr><td colspan="6" class="l">金额合计大写：'+numCNY(total)+'</td>'
-    +'<td colspan="3" class="l">总计：'+fmtM(total)+' 元</td>'
-    +'<td colspan="2">本页小计</td><td class="r">'+(sub>0?fmtM(sub):'')+'</td></tr></tfoot></table>'
+    +'<td colspan="3" class="l">总计：'+(total?fmtM(total):'0.000')+' 元</td>'
+    +'<td colspan="2">本页小计</td><td class="r">'+(sub?fmtM(sub):'')+'</td></tr></tfoot></table>'
     +'<div class="ob-foot">'
     +'<div class="frow"><span>销售员 '+esc(st.sale||'')+'</span><span>开票员 '+esc(st.ticket||'')+'</span><span>发货员 '+esc(st.shipper||'')+'</span><span>复核员 '+esc(st.check||'')+'</span></div>'
     +'<div>生产企业（上市许可持有人）：'+OB_COMPANY+'</div>'
@@ -1769,7 +1770,7 @@ function renderPrint(box){
   if(!list.length)h+='<tr><td colspan="7" style="text-align:center;color:var(--sub);padding:14px">还没有开出库单，在上方填写后点「保存」</td></tr>';
   for(var j=0;j<list.length;j++){
     var r=list[j],pn2=Math.max(1,Math.ceil((r.rows||[]).filter(function(x){return x&&x.name;}).length/OB_PPAGE));
-    h+='<tr'+((j+1)%2===0?' class="z2"':'')+'><td>'+esc(r.no)+'</td><td>'+esc(r.shipDate||'')+'</td><td>'+esc(r.custName||'')+'</td>'
+    h+='<tr'+((j+1)%2===0?' class="z2"':'')+'><td>'+esc(r.no)+(r.pair==='neg'?' <span class="tag c3">差价</span>':'')+'</td><td>'+esc(r.shipDate||'')+'</td><td>'+esc(r.custName||'')+'</td>'
       +'<td>'+((r.rows||[]).filter(function(x){return x&&x.name;}).length)+'</td>'
       +'<td>'+fmtM(obTotalOf(r))+'</td><td>'+pn2+'</td>'
       +'<td><button class="btn sm" onclick="obLoad(\''+r.id+'\');obDoPrint()">打印</button> '
@@ -1936,17 +1937,58 @@ function obRowFromOrder(o){
   }
   return r;
 }
+var OB_AUTO_FROM='2026-12-05';   /* 发货日期在此（含）之后的销售订单才自动生成出库单，补录旧单不生成 */
 function obAutoFromOrders(orderNo){
   var list=db.orders.filter(function(o){return o.no===orderNo;});
   if(!list.length)return;
   var o1=list[0];
+  if(String(o1.shipDate||'')<OB_AUTO_FROM)return;   /* 12-05 之前补录的销售订单不出库单 */
   var cust=db.customers.filter(function(c){return (o1.custName&&c.company===o1.custName)||(o1.agentId&&c.id===o1.agentId);})[0]||null;
-  var rows=[];
-  for(var i=0;i<list.length;i++){var o=list[i];if((Number(o.qtyUnits)||Number(o.qtyBoxes)||0)>0)rows.push(obRowFromOrder(o));}
+  var rows=[],giftTpl={},giftQty={};
+  for(var i=0;i<list.length;i++){
+    var o=list[i],q=(Number(o.qtyUnits)||Number(o.qtyBoxes)||0);
+    if(q<=0)continue;
+    var r=obRowFromOrder(o);
+    if(o.gift){
+      /* 赠品行：数量并入正数单同产品行（实际盒数），并记录赠品数供负数单使用 */
+      giftQty[o.pid]=(giftQty[o.pid]||0)+q;
+      giftTpl[o.pid]=r;
+      var m=null;
+      for(var k=0;k<rows.length;k++)if(rows[k].pid===r.pid){m=rows[k];break;}
+      if(m)m.qty=(Number(m.qty)||0)+q;
+      else rows.push(r);
+    }else rows.push(r);
+  }
   if(!rows.length)return;
+  /* ---- 正数出库单：实际盒数 × 开票价（如十赠一即 11 盒带金额） ---- */
   var rec=null;
-  for(var k=0;k<(db.outbounds||[]).length;k++)if(db.outbounds[k].srcNo===orderNo)rec=db.outbounds[k];
+  for(var k2=0;k2<(db.outbounds||[]).length;k2++){var x=db.outbounds[k2];if(x.srcNo===orderNo&&(x.pair||'pos')==='pos')rec=x;}
   if(!rec){rec={id:uid(),srcNo:orderNo,no:obNextNo()};db.outbounds.push(rec);}
+  obFillAuto(rec,o1,cust,rows);
+  /* ---- 负数出库单（差价）：带赠品订单自动生成，单号顺延；数量=赠品数负值，名称加（差价）；
+         正数+负数两张总金额=销售订单金额。订单删掉赠品后负数单同步清掉 ---- */
+  var hasGift=false;for(var gp in giftQty)if(giftQty[gp]>0)hasGift=true;
+  var neg=null;
+  for(var k3=0;k3<(db.outbounds||[]).length;k3++){var x3=db.outbounds[k3];if(x3.srcNo===orderNo&&x3.pair==='neg')neg=x3;}
+  if(hasGift){
+    if(!neg){neg={id:uid(),srcNo:orderNo,pair:'neg',no:obNextNo()};db.outbounds.push(neg);}
+    var nrs=[];
+    for(var pid in giftTpl){
+      if(!(giftQty[pid]>0))continue;
+      var nr=JSON.parse(JSON.stringify(giftTpl[pid]));
+      nr.name=(nr.name||'')+'（差价）';
+      nr.qty=-giftQty[pid];
+      nrs.push(nr);
+    }
+    obFillAuto(neg,o1,cust,nrs);
+  }else if(neg){
+    markDel(neg.id);
+    db.outbounds=db.outbounds.filter(function(x4){return x4.id!==neg.id;});
+    if(OB&&OB.id===neg.id)OB=null;
+  }
+  touch(rec);
+}
+function obFillAuto(rec,o1,cust,rows){
   rec.shipDate=o1.shipDate||today();
   rec.saleDate=rec.shipDate;   /* 销售日期同发货日期 */
   rec.custName=o1.custName||o1.agentName||'';
@@ -1954,6 +1996,15 @@ function obAutoFromOrders(orderNo){
   rec.rows=rows;
   rec.staff={sale:OB_DEFAULT_STAFF.sale,ticket:OB_DEFAULT_STAFF.ticket,shipper:OB_DEFAULT_STAFF.shipper,check:OB_DEFAULT_STAFF.check};
   touch(rec);
+}
+function obPairOf(r){   /* 同一订单的正/负配对单 */
+  if(!r||!r.srcNo)return null;
+  var want=r.pair==='neg'?'pos':'neg';
+  for(var i=0;i<(db.outbounds||[]).length;i++){
+    var x=db.outbounds[i];
+    if(x.srcNo===r.srcNo&&(x.pair||'pos')===want)return x;
+  }
+  return null;
 }
 /* ---- 导出 Excel（.xls，内置 24cm×14cm 打印版式，Excel 打开即可直接打印） ---- */
 function obExcelPageHTML(r,rows,pi,pn,sub,total){
@@ -1973,15 +2024,15 @@ function obExcelPageHTML(r,rows,pi,pn,sub,total){
       var amt=obAmtOf(row);
       h+='<tr style="height:19pt"><td style="text-align:left">'+esc(row.name)+'</td><td>'+esc(row.approveNo||'')+'</td><td>'+esc(row.spec||'')+'</td>'
         +'<td>'+esc(row.pack||'')+'</td><td>'+esc(row.dosage||'')+'</td><td>'+esc(row.unit||'盒')+'</td>'
-        +'<td>'+esc(row.qty||'')+'</td><td style="text-align:right">'+(Number(row.price)>0?fmtM(Number(row.price)):'')+'</td>'
-        +'<td style="text-align:right">'+(amt>0?fmtM(amt):'')+'</td><td>'+esc(row.batchNo||'')+'</td><td>'+esc(row.prodDate||'')+'</td><td>'+esc(row.expire||'')+'</td></tr>';
+        +'<td>'+esc(row.qty||'')+'</td><td style="text-align:right">'+(Number(row.price)?fmtM(Number(row.price)):'')+'</td>'
+        +'<td style="text-align:right">'+(amt?fmtM(amt):'')+'</td><td>'+esc(row.batchNo||'')+'</td><td>'+esc(row.prodDate||'')+'</td><td>'+esc(row.expire||'')+'</td></tr>';
     }else{
       h+='<tr style="height:19pt"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
     }
   }
   h+='</tbody><tfoot><tr style="height:16pt"><td colspan="6" style="text-align:left">金额合计大写：'+numCNY(total)+'</td>'
-    +'<td colspan="3" style="text-align:left">总计：'+fmtM(total)+' 元</td>'
-    +'<td colspan="2">本页小计</td><td style="text-align:right">'+(sub>0?fmtM(sub):'')+'</td></tr></tfoot></table>'
+    +'<td colspan="3" style="text-align:left">总计：'+(total?fmtM(total):'0.000')+' 元</td>'
+    +'<td colspan="2">本页小计</td><td style="text-align:right">'+(sub?fmtM(sub):'')+'</td></tr></tfoot></table>'
     +'<table style="border:none;width:100%;font-size:9.5pt">'
     +'<tr style="height:15pt"><td style="border:none;width:25%">销售员 '+esc(st.sale||'')+'</td><td style="border:none;width:25%">开票员 '+esc(st.ticket||'')+'</td><td style="border:none;width:25%">发货员 '+esc(st.shipper||'')+'</td><td style="border:none;width:25%">复核员 '+esc(st.check||'')+'</td></tr>'
     +'<tr style="height:15pt"><td colspan="4" style="border:none">生产企业（上市许可持有人）：'+OB_COMPANY+'</td></tr>'
@@ -2006,16 +2057,60 @@ function obExcelPagesHTML(r){
 function obExportExcel(rec){
   var r=rec||null;
   if(!r){if(!obSaveRec(true))return;r=OB;}
-  var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"/>'
-    +'<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>'+esc(r.no||'出库单')+'</x:Name>'
-    +'<x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->'
-    +'<style>@page{size:24cm 14cm;margin:0.7cm}body{font-family:SimSun,serif;color:#000}'
-    +'.xt{border-collapse:collapse;width:100%;table-layout:fixed}.xt th,.xt td{border:1px solid #000;font-size:9pt;text-align:center;padding:2px 3px}.xt th{font-weight:bold}'
-    +'</style></head><body>'+obExcelPagesHTML(r)+'</body></html>';
+  var pair=obPairOf(r);
+  if(!pair){   /* 普通单张：单文件导出 */
+    var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"/>'
+      +'<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>'+esc(r.no||'出库单')+'</x:Name>'
+      +'<x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->'
+      +'<style>@page{size:24cm 14cm;margin:0.7cm}body{font-family:SimSun,serif;color:#000}'
+      +'.xt{border-collapse:collapse;width:100%;table-layout:fixed}.xt th,.xt td{border:1px solid #000;font-size:9pt;text-align:center;padding:2px 3px}.xt th{font-weight:bold}'
+      +'</style></head><body>'+obExcelPagesHTML(r)+'</body></html>';
+    obDownloadBlob(html,(r.no||'出库单')+'.xls');
+    return;
+  }
+  /* 带赠品订单的正/负两张 → 一个 Excel 文件，sheet 命名「正数」「负数」，每 sheet 均 24cm×14cm 打印版式 */
+  var pos=r.pair==='neg'?pair:r,neg=r.pair==='neg'?r:pair;
+  var st='@page{size:24cm 14cm;margin:0.7cm}body{font-family:SimSun,serif;color:#000}'
+    +'.xt{border-collapse:collapse;width:100%;table-layout:fixed}.xt th,.xt td{border:1px solid #000;font-size:9pt;text-align:center;padding:2px 3px}.xt th{font-weight:bold}';
+  obDownloadWorkbook([
+    {name:'正数',style:'<style>'+st+'</style>',html:obExcelPagesHTML(pos)},
+    {name:'负数',style:'<style>'+st+'</style>',html:obExcelPagesHTML(neg)}
+  ],(pos.no||'出库单')+'.xls');
+}
+function obDownloadBlob(html,filename){
   var blob=new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'});
   var a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
-  a.download=(r.no||'出库单')+'.xls';
+  a.download=filename;
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(a.href);},500);
+}
+/* MHTML 多工作表工作簿：Excel/WPS 原生打开，每个 sheet 一页 HTML（可带各自打印版式） */
+function obDownloadWorkbook(sheets,filename){
+  var HTML_START='<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">';
+  var ws='',fl='',parts='';
+  for(var i=0;i<sheets.length;i++){
+    ws+='<x:ExcelWorksheet><x:Name>'+esc(sheets[i].name)+'</x:Name><x:WorksheetSource HRef="sheet'+i+'.htm"/></x:ExcelWorksheet>';
+    fl+='<o:File HRef="sheet'+i+'.htm"/>';
+    parts+='------=_NextPart_dummy\r\nContent-Location: sheet'+i+'.htm\r\nContent-Type: text/html; charset=utf-8\r\n\r\n'
+      +HTML_START+'\r\n<head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">'
+      +'<link id="Main-File" rel="Main-File" href="../WorkBook.htm"><link rel="File-List" href="filelist.xml">'
+      +(sheets[i].style||'')+'</head>\r\n<body>'+sheets[i].html+'</body>\r\n</html>\r\n';
+  }
+  var mime='MIME-Version: 1.0\r\nX-Document-Type: Workbook\r\nContent-Type: multipart/related; boundary="----=_NextPart_dummy"\r\n'
+    +'------=_NextPart_dummy\r\nContent-Location: WorkBook.htm\r\nContent-Type: text/html; charset=utf-8\r\n\r\n'
+    +HTML_START+'\r\n<head><meta name="Excel Workbook Frameset"><meta http-equiv="Content-Type" content="text/html; charset=utf-8">'
+    +'<link rel="File-List" href="filelist.xml">'
+    +'<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets>'+ws+'</x:ExcelWorksheets><x:ActiveSheet>0</x:ActiveSheet></x:ExcelWorkbook></xml><![endif]-->'
+    +'</head>\r\n<frameset><frame src="sheet0.htm" name="frSheet"><noframes><body><p>This page uses frames, but your browser does not support them.</p></body></noframes></frameset>\r\n</html>\r\n'
+    +parts
+    +'------=_NextPart_dummy\r\nContent-Location: filelist.xml\r\nContent-Type: text/xml; charset="utf-8"\r\n\r\n'
+    +'<xml xmlns:o="urn:schemas-microsoft-com:office:office"><o:MainFile HRef="../WorkBook.htm"/>'+fl+'<o:File HRef="filelist.xml"/></xml>\r\n'
+    +'------=_NextPart_dummy--\r\n';
+  var blob=new Blob([mime],{type:'application/vnd.ms-excel'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=filename;
   document.body.appendChild(a);a.click();
   setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(a.href);},500);
 }
