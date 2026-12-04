@@ -205,7 +205,7 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .btn.ghost:hover{background:#fff;color:var(--accent-d)}
 /* ================= 首页仪表盘 · 奶油风（参考 2026-11 工作中心风格图） =================
    顶部：4 张彩色统计卡（大数字 + 趋势 + 7 日迷你面积图）+ 回款完成率环形图；
-   中部：今日待办 | 今日时间轴 双列；下方：本周工作日程（含迷你月历）| 月度回款 */
+   中部：本周工作日程（含业务待办+迷你月历）| 今日时间轴（含手动待办打卡）双列；下方：月度回款 */
 .dash-stats{display:grid;grid-template-columns:repeat(4,1fr) 1.25fr;gap:14px;margin-bottom:16px}
 .dstat{border:none;border-radius:18px;padding:14px 16px 8px;background:linear-gradient(165deg,var(--dc1,#eef7ff) 0%,var(--dc2,#dceffe) 100%);box-shadow:var(--shadow);position:relative;overflow:hidden}
 .dstat-ic{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.78);display:inline-flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 1px 3px rgba(0,0,0,.06);vertical-align:middle}
@@ -324,15 +324,14 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .todo-add{display:flex;gap:8px;align-items:center}
 .todo-add input{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--line);border-radius:9px;font-size:13px}
 /* 首页卡片配色：一张卡一个色系（浅底 + 同色系表头/标签/按钮），便于区分 */
-.card.c-todo{--accent:#c98900;--accent-d:#6b4900;--accent-b:#a06c00;--accent-b2:#6b4900;--accent-soft:#fff6dd;--accent-hv:#ffeab0;--accent-g1:#ffe3a0;--accent-g2:#ffd162;background:#fffdf4;border-color:#f2e3b8;border-top:3px solid #f0c04a}
 .card.c-prod{--accent:#17996b;--accent-d:#0b5c40;--accent-b:#127a55;--accent-b2:#0b5c40;--accent-soft:#eafaf2;--accent-hv:#d3f3e4;--accent-g1:#bdeed6;--accent-g2:#8fdfba;background:#fbfffd;border-color:#cdeee0;border-top:3px solid #5cd0a0}
 .card.c-pw{--accent:#0a7fbf;--accent-d:#064e77;--accent-b:#086a9e;--accent-b2:#064e77;--accent-soft:#e9f6fd;--accent-hv:#d1ecfa;--accent-g1:#b4e0f6;--accent-g2:#83cdef;background:#fbfdff;border-color:#cbe7f5;border-top:3px solid #56bde8}
 .card.c-pol{--accent:#d9592b;--accent-d:#83330f;--accent-b:#a8461f;--accent-b2:#83330f;--accent-soft:#fdeee7;--accent-hv:#fbdccd;--accent-g1:#f8c9b5;--accent-g2:#f3a98c;background:#fffbf9;border-color:#f6d6c7;border-top:3px solid #ef9268}
 .card.c-con{--accent:#6353cd;--accent-d:#3a2f86;--accent-b:#4f42ab;--accent-b2:#3a2f86;--accent-soft:#f1eefc;--accent-hv:#e1dbfa;--accent-g1:#cec6f1;--accent-g2:#b1a5e9;background:#fcfbff;border-color:#ded8f3;border-top:3px solid #9c8ce4}
 .card.c-pay{--accent:#cf3f78;--accent-d:#7d1c44;--accent-b:#a72f5f;--accent-b2:#7d1c44;--accent-soft:#fdeef4;--accent-hv:#fbdbe8;--accent-g1:#f6c3d7;--accent-g2:#f0a0c0;background:#fffbfc;border-color:#f6d3e0;border-top:3px solid #e97fa8}
-.card.c-todo .card-hd,.card.c-prod .card-hd,.card.c-pw .card-hd,.card.c-pol .card-hd,
+.card.c-prod .card-hd,.card.c-pw .card-hd,.card.c-pol .card-hd,
 .card.c-con .card-hd,.card.c-pay .card-hd{background:var(--accent-soft)}
-.card.c-todo .card-hd h3,.card.c-prod .card-hd h3,.card.c-pw .card-hd h3,.card.c-pol .card-hd h3,
+.card.c-prod .card-hd h3,.card.c-pw .card-hd h3,.card.c-pol .card-hd h3,
 .card.c-con .card-hd h3,.card.c-pay .card-hd h3{color:var(--accent-d)}
 .dyn-tool{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
 .dyn-tool label{font-size:12.5px;color:var(--sub)}
@@ -777,7 +776,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261130b',_verChecking=false;
+var APP_VER='20261204a',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -856,6 +855,13 @@ function fmtN(n){
   n=Number(n)||0;
   if(_NF===null){try{_NF=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:2});}catch(e){_NF=false;}}
   return _NF?_NF.format(n):String(n);
+}
+/* 金额统一显示：千分位 + 固定 3 位小数（全平台所有金额口径一致；件/盒/笔等数量仍用 fmtN） */
+var _MF=null;
+function fmtM(n){
+  n=Number(n)||0;
+  if(_MF===null){try{_MF=new Intl.NumberFormat('zh-CN',{minimumFractionDigits:3,maximumFractionDigits:3});}catch(e){_MF=false;}}
+  return _MF?_MF.format(n):n.toFixed(3);
 }
 /* 两位补零：先转数字，避免把已经补过零的字符串（'03'）再补一次变成 '003' */
 function p2(n){var v=parseInt(n,10);if(isNaN(v))v=0;return v<10?'0'+v:''+v;}
@@ -1033,7 +1039,7 @@ function orderNeed(o){var p=findProd(o.pid);return (Number(o.qtyBoxes)||0)*prodP
 function orderStatus(o){
   var amt=orderPaid(o.no),cnt=orderPaidCnt(o.no);
   if(cnt){
-    if(amt>0)return {t:'已回款 '+fmtN(amt)+' 元',c:'ok'};
+    if(amt>0)return {t:'已回款 '+fmtM(amt)+' 元',c:'ok'};
     return orderPaidRefund(o.no)>0?{t:'已回款（全返款）',c:'ok'}:{t:'已回款',c:'ok'};
   }
   return {t:'未回款',c:'warn'};
@@ -1047,9 +1053,9 @@ function findWr(k){_buildIdx();return _wrMap[String(k)]||null;}
 function wrText(w){
   if(!w)return '';
   var p=[];
-  if(Number(w.rj)>0)p.push('拒'+fmtN(w.rj));
-  if(Number(w.kb)>0)p.push('卡'+fmtN(w.kb));
-  if(Number(w.mp)>0)p.push('赔'+fmtN(w.mp));
+  if(Number(w.rj)>0)p.push('拒'+fmtM(w.rj));
+  if(Number(w.kb)>0)p.push('卡'+fmtM(w.kb));
+  if(Number(w.mp)>0)p.push('赔'+fmtM(w.mp));
   return p.join(' ');
 }
 /* 订单列表「工作纪要」列：有小方格可直接打勾，完成后划线置灰 */
@@ -1578,7 +1584,7 @@ function dashDelta(cur,prev,isMoney){
   var d=Math.round(cur)-Math.round(prev),abs=Math.abs(d);
   if(!prev&&!cur)return '';
   var cls=d>=0?'arr':'arr down',arr=d>=0?'↑':'↓';
-  var v=isMoney?((d>=0?'+':'-')+fmtN(abs)):((d>=0?'+':'-')+abs);
+  var v=isMoney?((d>=0?'+':'-')+fmtM(abs)):((d>=0?'+':'-')+abs);
   return '<span class="'+cls+'">'+arr+'</span> '+v+' 较上月';
 }
 function dashAgg(){
@@ -1622,7 +1628,7 @@ function dashStatHTML(a){
     +'<div class="dstat-sub">'+dashDelta(a.mo,a.moPrev)+'</div>'
     +sparkSVG(a.o7,'#2f7de1','dsg-ord')+'</div>';
   h+='<div class="dstat" style="--dc1:#fff3e0;--dc2:#ffe3c0;--dc:#ef9a3c"><span class="dstat-ic">💰</span><span class="dstat-lb">本月回款</span>'
-    +'<div class="dstat-num">'+fmtN(a.mp)+'<small>元</small></div>'
+    +'<div class="dstat-num">'+fmtM(a.mp)+'<small>元</small></div>'
     +'<div class="dstat-sub">'+dashDelta(a.mp,a.mpPrev,true)+'</div>'
     +sparkSVG(a.pay7,'#ef9a3c','dsg-pay')+'</div>';
   h+='<div class="dstat" style="--dc1:#f1ecff;--dc2:#e0d6fb;--dc:#8a6fe8"><span class="dstat-ic">🚚</span><span class="dstat-lb">本月发货</span>'
@@ -1630,7 +1636,7 @@ function dashStatHTML(a){
     +'<div class="dstat-sub">'+dashDelta(a.ms,a.msPrev)+'</div>'
     +sparkSVG(a.shp7,'#8a6fe8','dsg-shp')+'</div>';
   h+='<div class="dstat donut"><span class="dstat-lb">本月回款完成率</span>'+donutSVG(a.pct,112,'ddg-pay')
-    +'<div class="donut-sub">已回款 <b>'+fmtN(a.mp)+'</b> 元 · 目标 <b>'+fmtN(a.target)+'</b> 元</div>'
+    +'<div class="donut-sub">已回款 <b>'+fmtM(a.mp)+'</b> 元 · 目标 <b>'+fmtM(a.target)+'</b> 元</div>'
     +'<button class="btn ghost sm" style="margin-top:8px" onclick="setPayTarget()">调整目标</button></div>';
   h+='</div>';
   return h;
@@ -1645,7 +1651,7 @@ function dashTimeline(){
     if(s._t&&s._t>=t0)ev.push({t:s._t,c:'#27a35c',txt:'发货 '+esc(s.no||'')+(s.prodLabel?' · '+esc(s.prodLabel):''),st:['st-done','已发货']});
   }
   for(i=0;i<db.payments.length;i++){var p=db.payments[i];
-    if(p._t&&p._t>=t0)ev.push({t:p._t,c:'#ef9a3c',txt:'收到回款 '+fmtN(Number(p.amount)||0)+' 元'+(p.custName||p.agentName?' · '+esc(p.custName||p.agentName):''),st:['st-done','已到账']});
+    if(p._t&&p._t>=t0)ev.push({t:p._t,c:'#ef9a3c',txt:'收到回款 '+fmtM(Number(p.amount)||0)+' 元'+(p.custName||p.agentName?' · '+esc(p.custName||p.agentName):''),st:['st-done','已到账']});
   }
   for(i=0;i<db.todos.length;i++){var t=db.todos[i];
     if(t.done&&t.doneDate===td)ev.push({t:t._t||t0,c:'#8a6fe8',txt:'完成待办 · '+esc(t.text||''),st:['st-done','已完成']});
@@ -1680,7 +1686,7 @@ function dashWeekHTML(a){
     sum.o+=o;sum.p+=amt;sum.t+=t;
     var ev=[];
     if(o)ev.push('订单 <b>'+o+'</b> 笔');
-    if(amt)ev.push('回款 <b>'+fmtN(amt)+'</b> 元');
+    if(amt)ev.push('回款 <b>'+fmtM(amt)+'</b> 元');
     if(t)ev.push('待办 <b>'+t+'</b> 项');
     rows+='<div class="wsch-row'+(ds===a.td?' today':'')+'"><span class="wsch-day">周'+WEEK[i]
       +'<small>'+p2(dt.getMonth()+1)+'/'+p2(dt.getDate())+'</small></span>'
@@ -1688,7 +1694,7 @@ function dashWeekHTML(a){
   }
   var cal=dashMiniCal(a);
   return '<div class="wsch"><div><div class="tl" style="margin-top:2px">'+rows+'</div>'
-    +'<div class="wsch-sum"><span>本周订单 <b>'+sum.o+'</b> 笔</span><span>回款 <b>'+fmtN(sum.p)+'</b> 元</span><span>待办 <b>'+sum.t+'</b> 项</span></div></div>'
+    +'<div class="wsch-sum"><span>本周订单 <b>'+sum.o+'</b> 笔</span><span>回款 <b>'+fmtM(sum.p)+'</b> 元</span><span>待办 <b>'+sum.t+'</b> 项</span></div></div>'
     +cal+'</div>';
 }
 function dashMiniCal(a){
@@ -1811,7 +1817,7 @@ function prodOverviewHTML(){
       +(isO?'<span class="pov-agent">'+esc(String(o2.agent||'').trim()||'未关联代理商')+'</span>':'')
       +'<span class="pov-name">'+esc(o2.name)+'</span></td>'
       +'<td>'+esc(o2.spec)+'</td>'
-      +'<td>'+(Number(o2.supplyPrice)>0?fmtN(o2.supplyPrice):'—')+'</td>'
+      +'<td>'+(Number(o2.supplyPrice)>0?fmtM(o2.supplyPrice):'—')+'</td>'
       +'<td>'+sold+'</td>'
       +'<td title="'+o2.orders+' 笔产品订单，合计 '+fmtN(o2.qty)+' 件">'+(o2.qty>0?fmtN(o2.qty):'—')+'</td>'
       +'<td>'+povStockTxt(o2.stock,o2.per)+'</td></tr>';
@@ -1835,34 +1841,6 @@ var PW_PRODS=[
   ['妇洁舒洗液','180*60']
 ];
 var PW={off:0};   /* 0=本周；-1=上周；1=下周 */
-/* 挂网价格调整：一次性同步到产品档案的挂网价格（改过之后不再覆盖，后续可直接在卡片/档案里改） */
-var PW_PRICE_VER='20261116b';
-var PW_PRICES=[
-  ['断血流胶囊','12*2*400',4.2],
-  ['净石灵胶囊','45*300',8.5],
-  ['净石灵胶囊','15*3*300',8.5],
-  ['五福化毒丸','2g*18*160',8.6],
-  ['五福化毒丸','60*2*3*100',8.6],
-  ['咽炎片','12*3*400',3.6],
-  ['康尔心胶囊','12*4*300',7.6],
-  ['妇洁舒洗液','120*90',5.5],
-  ['妇洁舒洗液','180*60',7.5]
-];
-function pwMigratePrices(){
-  if(db.pwPriceVer===PW_PRICE_VER)return false;
-  var n=0;
-  for(var i=0;i<PW_PRICES.length;i++){
-    var nm=PW_PRICES[i][0],sp=PW_PRICES[i][1],pv=PW_PRICES[i][2];
-    var p=pwFindProd(nm,sp);
-    if(!p)continue;
-    if(Number(p.netPrice)!==Number(pv)){p.netPrice=pv;touch(p);n++;}
-  }
-  db.pwPriceVer=PW_PRICE_VER;
-  if(n){
-    try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}
-  }
-  return n>0;
-}
 /* 一次性清理：删除不再销售的规格（连同其库存批次与已上传产品资料，已发生的订单/发货记录保留不动）。
    只跑一次（db.purgeVer 记录版本），删除会写墓碑，保证云端/其他设备同步删除而不是被旧数据补回来。 */
 var PURGE_VER='20261116d';
@@ -2000,24 +1978,31 @@ function pwBodyHTML(){
   var valW={c2:0,c3:0,c4:0,c5:0,c6:0};
   for(i=0;i<rows.length;i++){
     var ro=rows[i],rnet=(ro.net!==''&&ro.net!==null&&ro.net!==undefined)?Number(ro.net):NaN;
-    var cand={c2:String(ro.spec||''),c3:(isNaN(rnet)?'待填':fmtN(rnet)+' 元'),
-              c4:(Number(ro.base)>0?fmtN(ro.base):'—'),c5:povStockTxt(ro.stock,ro.per),
+    var cand={c2:String(ro.spec||''),c3:(isNaN(rnet)?'待填':fmtM(rnet)+' 元'),
+              c4:(Number(ro.base)>0?fmtM(ro.base):'—'),c5:povStockTxt(ro.stock,ro.per),
               c6:(ro.qty>0?fmtN(ro.qty):'—')};
     for(var ck in cand){var cwid=pwTxtW(cand[ck],fs1);if(cwid>valW[ck])valW[ck]=cwid;}
   }
   function wOf(key,mn,mx){
     return Math.max(mn,Math.min(mx,Math.round(Math.max(pwTxtW(lblW[key],fs1),valW[key])+padW)));
   }
-  var stat=[['pw-c1','产品名称',mob?96:112],
-            ['pw-c2','产品规格',wOf('c2',mob?70:76,mob?104:124)],
-            ['pw-c3','挂网价',wOf('c3',mob?52:56,96),'要求的挂网价格（取自产品档案）']];
+  var stat=[['pw-c1','产品名称',mob?88:112],
+            ['pw-c2','产品规格',wOf('c2',mob?68:76,mob?100:124)],
+            ['pw-c3','挂网价',wOf('c3',mob?54:56,96),'要求的挂网价格（固定值，取自产品档案；每天在日期格手填当天最低价）']];
   if(!narrow)stat.push(['pw-c4','底价',wOf('c4',44,80)]);
-  stat.push(['pw-c5','库存',wOf('c5',mob?62:66,112)],
-            ['pw-c6','订单件数',wOf('c6',mob?56:60,96)]);
+  /* 手机端隐藏库存/订单件数两列：优先保证「产品名+规格+挂网价+今天」首屏可见，不被辅助列挤到屏幕外 */
+  if(!mob)stat.push(['pw-c5','库存',wOf('c5',66,112)],
+                    ['pw-c6','订单件数',wOf('c6',60,96)]);
+  /* 手机端把「今天」列提到第一位（紧跟挂网价），其余日期按周一~周日顺序，首屏不用滑就能填 */
+  var dayIdx=[],di;
+  if(mob){
+    for(di=0;di<7;di++)if(days[di].date===td)dayIdx.push(di);
+    for(di=0;di<7;di++)if(days[di].date!==td)dayIdx.push(di);
+  }else for(di=0;di<7;di++)dayIdx.push(di);
   var tw=0;
   for(i=0;i<stat.length;i++)tw+=stat[i][2];
   /* 今天列按今天那列的实际字数加宽（电脑端 150~200，手机端固定 126 摘要两行） */
-  var todayW=126;
+  var todayW=116;   /* 手机端：产品名88+规格77+挂网价59+今天116=340 ≤ 346，首屏四列完整可见 */
   if(!mob){
     var mxl=0;
     for(i=0;i<rows.length;i++){
@@ -2028,17 +2013,18 @@ function pwBodyHTML(){
     todayW=Math.min(200,Math.max(150,mxl*7.5+30));
   }
   var dayW=mob?74:80,dw=[];
-  for(d=0;d<7;d++){var dwv=days[d].date===td?todayW:dayW;dw.push(dwv);tw+=dwv;}
+  for(d=0;d<7;d++)dw.push(days[d].date===td?todayW:dayW);
+  for(d=0;d<7;d++)tw+=dw[dayIdx[d]];
   h+='<div class="tbl-wrap"><div class="tbl-scroll" id="pwScroll">'
     +'<table class="pw-tbl" style="width:'+tw+'px;min-width:100%"><colgroup>';
   for(i=0;i<stat.length;i++)h+='<col style="width:'+stat[i][2]+'px">';
-  for(d=0;d<7;d++)h+='<col style="width:'+dw[d]+'px">';
+  for(d=0;d<7;d++)h+='<col style="width:'+dw[dayIdx[d]]+'px">';
   h+='</colgroup><thead><tr>';
   for(i=0;i<stat.length;i++)h+='<th class="'+stat[i][0]+'"'+(stat[i][3]?' title="'+stat[i][3]+'"':'')+'>'+stat[i][1]+'</th>';
   for(i=0;i<7;i++){
-    var dd=days[i];
+    var dd=days[dayIdx[i]];
     h+='<th class="pw-day'+(dd.date===td?' pw-today':'')+'">'
-      +(dd.date===td?'<i class="pw-tnow">今天</i>':'')+WN[i]+'<small>'+p2(dd.m)+'-'+p2(dd.d)+'</small></th>';
+      +(dd.date===td?'<i class="pw-tnow">今天</i>':'')+WN[dayIdx[i]]+'<small>'+p2(dd.m)+'-'+p2(dd.d)+'</small></th>';
   }
   h+='</tr></thead><tbody>';
   for(var r=0;r<rows.length;r++){
@@ -2046,8 +2032,8 @@ function pwBodyHTML(){
     var cm={
       'pw-c1':'<span class="pw-name">'+esc(o.name)+'</span>',
       'pw-c2':esc(o.spec),
-      'pw-c3':(isNaN(net)?'<span class="pw-na">待填</span>':'<b>'+fmtN(net)+'</b> 元'),
-      'pw-c4':(Number(o.base)>0?fmtN(o.base):'—'),
+      'pw-c3':(isNaN(net)?'<span class="pw-na">待填</span>':'<b>'+fmtM(net)+'</b> 元'),
+      'pw-c4':(Number(o.base)>0?fmtM(o.base):'—'),
       'pw-c5':povStockTxt(o.stock,o.per),
       'pw-c6':(o.qty>0?fmtN(o.qty):'—')
     };
@@ -2059,10 +2045,10 @@ function pwBodyHTML(){
       h+='<td class="'+cls+extra+'"'+tit+'>'+cm[cls]+'</td>';
     }
     for(var d2=0;d2<7;d2++){
-      var day=days[d2],rec=pwRec(o.pid,day.date),v=rec?(rec.val||''):'';
+      var realD=dayIdx[d2],day=days[realD],rec=pwRec(o.pid,day.date),v=rec?(rec.val||''):'';
       total++;if(v)filled++;
       if(mob){
-        var sum=v?esc(pwClip(v,2*(dw[d2]-24))):'<span class="pw-plus">＋</span>';
+        var sum=v?esc(pwClip(v,2*(dw[realD]-24))):'<span class="pw-plus">＋</span>';
         h+='<td class="pw-cell'+(day.date===td?' pw-today':'')+'" data-pid="'+esc(o.pid)+'" data-date="'+day.date+'" onclick="pwEditCell(this)">'
           +'<div class="pw-view'+(v?' filled':'')+'" title="点击填写/查看完整内容">'+sum+'</div></td>';
       }else{
@@ -2198,14 +2184,8 @@ function logPlanTag(l){
   if(l.planDate<td)return '<span class="tag warn">已过期</span>';
   return '<span class="tag c2">'+esc(l.planDate)+'</span>';
 }
-/* 今日待办打卡（含新品开发 / 工作记录 联动待办） */
-function todoHTML(){
-  var rows=(db.todos||[]).slice();
-  var td=today();
-  var dirty=false;
-  /* 已办完的项只保留当天，隔天（含 doneDate 缺失的旧数据）自动清掉，不再占位 */
-  for(var i=rows.length-1;i>=0;i--){if(rows[i].done&&rows[i].doneDate!==td){markDel(rows[i].id);rows.splice(i,1);dirty=true;}}
-  if(dirty){db.todos=rows;save();}
+/* 待办拆分并入首页两卡：业务待办（纪要/新品/记录）→ 本周工作日程卡；手动今日待办（打卡）→ 今日时间轴卡 */
+function bizTodoHTML(){
   var h='';
   /* ---- 联动待办：新品开发 + 工作记录 + 销售订单工作纪要 未完成项 ---- */
   var devOpen=(db.develop||[]).filter(function(d){return !d.done;});
@@ -2218,7 +2198,7 @@ function todoHTML(){
   var logFin=(db.logs||[]).filter(function(l){return l.done;});
   var wrOpen=(db.wnotes||[]).filter(function(w){return !w.done&&wrText(w);});
   if(devOpen.length||logOpen.length||wrOpen.length||devFin.length||logFin.length){
-    h+='<div class="sec-title">业务待办</div><div class="todo-list">';
+    h+='<div class="sec-title" style="margin-top:12px">业务待办</div><div class="todo-list">';
     wrOpen.forEach(function(w){
       h+='<div class="todo-item"><span class="todo-box" onclick="toggleWrDone(\''+w.id+'\')"></span><span class="todo-txt" style="cursor:pointer" onclick="cur=\'order\';render()" title="点击进入销售订单"><span class="tag c1">纪要</span> '+esc('订单 '+w.no+(w.custName?' · '+w.custName:'')+'：'+wrText(w))+'</span></div>';
     });
@@ -2235,10 +2215,19 @@ function todoHTML(){
     });
     h+='</div>';
   }
-  /* ---- 手动今日待办 ---- */
-  h+='<div class="todo-add" style="margin-top:10px"><input id="todoInput" placeholder="添加今日待办…" onkeydown="if(event.key===\'Enter\')addTodo()"><button class="btn pri sm" onclick="addTodo()">添加</button></div>';
+  return h;
+}
+function manualTodoHTML(){
+  var rows=(db.todos||[]).slice();
+  var td=today();
+  var dirty=false;
+  /* 已办完的项只保留当天，隔天（含 doneDate 缺失的旧数据）自动清掉，不再占位 */
+  for(var i=rows.length-1;i>=0;i--){if(rows[i].done&&rows[i].doneDate!==td){markDel(rows[i].id);rows.splice(i,1);dirty=true;}}
+  if(dirty){db.todos=rows;save();}
+  var h='<div class="sec-title">今日待办</div>';
+  h+='<div class="todo-add"><input id="todoInput" placeholder="添加今日待办…" onkeydown="if(event.key===\'Enter\')addTodo()"><button class="btn pri sm" onclick="addTodo()">添加</button></div>';
   var all=rows.filter(function(t){return !t.done;}).concat(rows.filter(function(t){return t.done;}));
-  if(!all.length)h+='<div class="empty" style="padding:16px 0">今天还没有手动待办，添加一条开始打卡吧</div>';
+  if(!all.length)h+='<div class="empty" style="padding:12px 0">今天还没有手动待办，添加一条开始打卡吧</div>';
   h+='<div class="todo-list">';
   for(var j=0;j<all.length;j++){
     var t=all[j];
@@ -2341,7 +2330,7 @@ function oemAgentDetail(agRaw,y){
   var h='<div class="wd-grid">'
     +'<div><div class="k">代理商</div><div class="v" style="font-size:13px">'+esc(agName)+'</div></div>'
     +'<div><div class="k">'+y+' 年总销量</div><div class="v"><b>'+fmtN(totJian)+'</b> 件（'+fmtN(totBox)+' 盒）</div></div>'
-    +'<div><div class="k">年度发货金额</div><div class="v">'+fmtN(totAmt)+' 元</div></div>'
+    +'<div><div class="k">年度发货金额</div><div class="v">'+fmtM(totAmt)+' 元</div></div>'
     +'<div><div class="k">产品数</div><div class="v">'+rows.length+' 个</div></div>'
     +'<div><div class="k">涉及订单</div><div class="v">'+ocnt+' 笔</div></div>'
     +'<div><div class="k">退货冲回</div><div class="v" style="font-size:13px">'+(ret<0?fmtN(ret)+' 盒':'无')+'</div></div>'
@@ -2360,10 +2349,10 @@ function oemAgentDetail(agRaw,y){
       var cu3=cl[c5],pl=[];
       for(var pk2 in cu3.prods)pl.push({pid:pk2,jian:cu3.prods[pk2].jian,amt:cu3.prods[pk2].amt});
       pl.sort(function(x,y3){return y3.jian-x.jian;});
-      h+='<div class="wd-ag-hd"><span class="an" title="'+esc(cu3.name)+'">'+esc(cu3.name)+'</span><span class="as">合计 <b>'+cu3.jian+'</b> 件 · '+fmtN(cu3.amt)+' 元 · '+pl.length+' 个产品</span></div>';
+      h+='<div class="wd-ag-hd"><span class="an" title="'+esc(cu3.name)+'">'+esc(cu3.name)+'</span><span class="as">合计 <b>'+cu3.jian+'</b> 件 · '+fmtM(cu3.amt)+' 元 · '+pl.length+' 个产品</span></div>';
       for(var p9=0;p9<pl.length;p9++){
         var pp=pmap[pl[p9].pid]||{},lbl2=(pp.name||'')+' '+(pp.spec||'');
-        h+='<div class="bar-row wd-sub"><span class="bl" title="'+esc(lbl2)+'">'+esc(lbl2)+'</span><span class="bt"><span class="bf" style="width:'+Math.max(0,Math.abs(pl[p9].jian)/pcMax*100)+'%;background:'+g1+';opacity:.55"></span></span><span class="bv">'+pl[p9].jian+' 件 · '+fmtN(pl[p9].amt)+' 元</span></div>';
+        h+='<div class="bar-row wd-sub"><span class="bl" title="'+esc(lbl2)+'">'+esc(lbl2)+'</span><span class="bt"><span class="bf" style="width:'+Math.max(0,Math.abs(pl[p9].jian)/pcMax*100)+'%;background:'+g1+';opacity:.55"></span></span><span class="bv">'+pl[p9].jian+' 件 · '+fmtM(pl[p9].amt)+' 元</span></div>';
       }
     }
     if(cl.length>20)h+='<div class="wd-tip">…仅显示销量前 20 个客户，共 '+cl.length+' 个</div>';
@@ -2432,7 +2421,7 @@ function waveDetail(cat,idx){
     +'<div><div class="k">产品规格</div><div class="v">'+esc(p.spec||'—')+'</div></div>'
     +'<div><div class="k">产品分类 / 代理商</div><div class="v" style="font-size:13px">'+esc(cat)+(p.agent?' · '+esc(p.agent):'')+'</div></div>'
     +'<div><div class="k">'+y+' 年总销量</div><div class="v"><b>'+fmtN(row.total)+'</b> 件（'+fmtN(units)+' 盒）</div></div>'
-    +'<div><div class="k">年度发货金额</div><div class="v">'+fmtN(amt)+' 元</div></div>'
+    +'<div><div class="k">年度发货金额</div><div class="v">'+fmtM(amt)+' 元</div></div>'
     +'<div><div class="k">涉及订单</div><div class="v">'+ocnt+' 笔</div></div>'
     +'<div><div class="k">退货冲回</div><div class="v" style="font-size:13px">'+(ret<0?fmtN(ret)+' 盒':'无')+'</div></div>'
     +'</div>';
@@ -2452,11 +2441,11 @@ function waveDetail(cat,idx){
     for(var a3=0;a3<agList.length&&shown<10;a3++){
       var ag=agList[a3];
       if(agList.length>10&&a3===9)break;
-      h+='<div class="wd-ag-hd"><span class="an" title="'+esc(ag.name)+'">'+esc(ag.name)+'</span><span class="as">合计 <b>'+ag.jian+'</b> 件 · '+fmtN(ag.amt)+' 元 · '+ag.custs.length+' 个客户</span></div>';
+      h+='<div class="wd-ag-hd"><span class="an" title="'+esc(ag.name)+'">'+esc(ag.name)+'</span><span class="as">合计 <b>'+ag.jian+'</b> 件 · '+fmtM(ag.amt)+' 元 · '+ag.custs.length+' 个客户</span></div>';
       h+='<div class="bar-row"><span class="bl" style="width:0"></span><span class="bt"><span class="bf" style="width:'+Math.max(0,Math.abs(ag.jian)/aMax*100)+'%;background:'+g1+'"></span></span><span class="bv" style="width:0"></span></div>';
       for(var c4=0;c4<ag.custs.length;c4++){
         var cu2=ag.custs[c4];
-        h+='<div class="bar-row wd-sub"><span class="bl" title="'+esc(cu2.name)+'">'+esc(cu2.name)+'</span><span class="bt"><span class="bf" style="width:'+Math.max(0,Math.abs(cu2.jian)/cMax*100)+'%;background:'+g1+';opacity:.55"></span></span><span class="bv">'+cu2.jian+' 件 · '+fmtN(cu2.amt)+' 元</span></div>';
+        h+='<div class="bar-row wd-sub"><span class="bl" title="'+esc(cu2.name)+'">'+esc(cu2.name)+'</span><span class="bt"><span class="bf" style="width:'+Math.max(0,Math.abs(cu2.jian)/cMax*100)+'%;background:'+g1+';opacity:.55"></span></span><span class="bv">'+cu2.jian+' 件 · '+fmtM(cu2.amt)+' 元</span></div>';
       }
       shown++;
     }
@@ -2483,11 +2472,11 @@ function yearPayTrend(){
     for(var j=0;j<db.payments.length;j++)if((db.payments[j].payDate||'').slice(0,7)===key)amt+=Number(db.payments[j].amount)||0;
     rows.push({m:m,amt:amt});total+=amt;if(amt>max)max=amt;
   }
-  var h='<div class="dyn-tool"><label>年份</label><select onchange="payYearSel(this)">'+opt+'</select><span class="sub2">'+y+' 年回款合计 <b>'+fmtN(total)+'</b> 元</span></div>';
+  var h='<div class="dyn-tool"><label>年份</label><select onchange="payYearSel(this)">'+opt+'</select><span class="sub2">'+y+' 年回款合计 <b>'+fmtM(total)+'</b> 元</span></div>';
   if(!max)return h+'<div class="empty">'+y+' 年暂无回款数据</div>';
   for(var r=0;r<rows.length;r++){
     var x=rows[r];
-    h+='<div class="bar-row"><span class="bl" style="width:44px">'+x.m+'月</span><span class="bt"><span class="bf" style="width:'+(x.amt/max*100)+'%"></span></span><span class="bv" style="width:112px">'+fmtN(x.amt)+' 元</span></div>';
+    h+='<div class="bar-row"><span class="bl" style="width:44px">'+x.m+'月</span><span class="bt"><span class="bf" style="width:'+(x.amt/max*100)+'%"></span></span><span class="bv" style="width:112px">'+fmtM(x.amt)+' 元</span></div>';
   }
   return h;
 }
@@ -2512,7 +2501,7 @@ function policyRemind(r){
   if(policyStage(r)){
     var s=policyStageStat(r);
     if(s.status!=='未开始'&&s.status!=='进行中')return null;
-    if(s.target>0&&s.pct>=POLICY_REMIND_PCT)qtyTxt='净回款 '+fmtN(s.net)+' / 目标 '+fmtN(s.target)+' 元（'+s.pct+'%）';
+    if(s.target>0&&s.pct>=POLICY_REMIND_PCT)qtyTxt='净回款 '+fmtM(s.net)+' / 目标 '+fmtM(s.target)+' 元（'+s.pct+'%）';
   }else{
     if(!policyActive(r,t))return null;
     if(policyExeMode(r)==='累计达标'){
@@ -2560,10 +2549,12 @@ function renderDash(c){
     /* 顶部统计卡：今日待办 / 本月订单 / 本月回款 / 本月发货 + 回款完成率环形图 */
     h+=dashStatHTML(a);
 
-    /* 今日待办 | 今日时间轴 */
+    /* 本周工作日程（含业务待办+迷你月历） | 今日时间轴（含手动待办打卡） */
     h+='<div class="dash-g2">'
-      +'<div class="card c-todo"><div class="card-hd"><h3><span class="hd-ic">📋</span>今日待办</h3></div><div class="card-bd">'+todoHTML()+'</div></div>'
-      +'<div class="card"><div class="card-hd"><h3><span class="hd-ic">⏱️</span>今日时间轴</h3><div class="sp"><span class="tag">'+a.td.replace(/-/g,'/')+'</span></div></div><div class="card-bd">'+dashTimeline()+'</div></div>'
+      +'<div class="card"><div class="card-hd"><h3><span class="hd-ic">📅</span>本周工作日程</h3><div class="sp"><span class="tag c3">'+a.ym.replace(/-/g,'/')+'</span></div></div><div class="card-bd">'
+      +dashWeekHTML(a)+bizTodoHTML()+'</div></div>'
+      +'<div class="card"><div class="card-hd"><h3><span class="hd-ic">⏱️</span>今日时间轴</h3><div class="sp"><span class="tag">'+a.td.replace(/-/g,'/')+'</span></div></div><div class="card-bd">'
+      +manualTodoHTML()+'<div class="sec-title" style="margin-top:14px">今日动态</div>'+dashTimeline()+'</div></div>'
       +'</div>';
 
     /* 产品一览（薄荷绿卡片：全部产品 + 年销量/订单件数/库存，点销量看年度明细） */
@@ -2579,11 +2570,8 @@ function renderDash(c){
       +'</div></div><div class="card-bd" id="pwBody">'+pwBodyHTML()+'</div></div>';
     setTimeout(pwScrollToday,60);
 
-    /* 本周工作日程（含迷你月历） | 月度回款 */
-    h+='<div class="dash-g2">'
-      +'<div class="card"><div class="card-hd"><h3><span class="hd-ic">📅</span>本周工作日程</h3><div class="sp"><span class="tag c3">'+a.ym.replace(/-/g,'/')+'</span></div></div><div class="card-bd">'+dashWeekHTML(a)+'</div></div>'
-      +'<div class="card c-pay"><div class="card-hd"><h3><span class="hd-ic">💹</span>月度回款</h3></div><div class="card-bd">'+yearPayTrend()+'</div></div>'
-      +'</div>';
+    /* 月度回款（本周日程已上移与今日时间轴并排） */
+    h+='<div class="card c-pay"><div class="card-hd"><h3><span class="hd-ic">💹</span>月度回款</h3></div><div class="card-bd">'+yearPayTrend()+'</div></div>';
 
     /* 政策提醒 | 合同到期提醒（有内容才显示，双列排布） */
     var paHTML=policyAlertHTML();
@@ -3299,13 +3287,13 @@ function orderCols(){
     {key:'prodLabel',label:'产品名称 / 规格',fmt:function(r){return esc(r.prodLabel||'')+(r.gift?' <span class="tag c3">赠品</span>':'');}},
     {key:'batchNo',label:'批号',fmt:function(r){return esc(r.batchNo||'—');}},
     {key:'qty',label:'数量',fmt:function(r){var b=Number(r.qtyBoxes)||0,u=Number(r.qtyUnits)||0;return b>0?(u>0?(b+'件'+u+'盒'):(b+'件')):(u+'盒');}},
-    {key:'basePrice',label:'底价',fmt:function(r){return fmtN(r.basePrice);}},
-    {key:'supplyPrice',label:'供货价',fmt:function(r){return fmtN(r.supplyPrice);}},
-    {key:'invoicePrice',label:'开票价',fmt:function(r){return fmtN(r.invoicePrice);}},
-    {key:'amount',label:'金额',fmt:function(r){return fmtN(r.amount);},sumFn:function(rs){return fmtN(sumCol(rs,'amount'));}},
-    {key:'rebate',label:'返利',fmt:function(r){return fmtN(r.rebate);},sumFn:function(rs){return fmtN(sumCol(rs,'rebate'));}},
-    {key:'tax',label:'税金',fmt:function(r){return fmtN(r.tax);},sumFn:function(rs){return fmtN(sumCol(rs,'tax'));}},
-    {key:'refund',label:'返款',fmt:function(r){return fmtN(r.refund);},sumFn:function(rs){return fmtN(sumCol(rs,'refund'));}},
+    {key:'basePrice',label:'底价',fmt:function(r){return fmtM(r.basePrice);}},
+    {key:'supplyPrice',label:'供货价',fmt:function(r){return fmtM(r.supplyPrice);}},
+    {key:'invoicePrice',label:'开票价',fmt:function(r){return fmtM(r.invoicePrice);}},
+    {key:'amount',label:'金额',fmt:function(r){return fmtM(r.amount);},sumFn:function(rs){return fmtM(sumCol(rs,'amount'));}},
+    {key:'rebate',label:'返利',fmt:function(r){return fmtM(r.rebate);},sumFn:function(rs){return fmtM(sumCol(rs,'rebate'));}},
+    {key:'tax',label:'税金',fmt:function(r){return fmtM(r.tax);},sumFn:function(rs){return fmtM(sumCol(rs,'tax'));}},
+    {key:'refund',label:'返款',fmt:function(r){return fmtM(r.refund);},sumFn:function(rs){return fmtM(sumCol(rs,'refund'));}},
     {key:'payMethod',label:'付款方式'},
     {key:'st',label:'状态',fmt:function(r){var s=orderStatus(r);return '<span class="tag '+(s.c==='ok'?'ok':s.c==='warn'?'warn':'pend')+'">'+s.t+'</span>';}},
     {key:'pol',label:'政策',fmt:function(r){var t=String(r.polText||'');return t?('<span title="'+esc(t)+'">'+esc(t.length>14?t.slice(0,14)+'…':t)+'</span>'):'—';}},
@@ -4394,7 +4382,7 @@ function payMatchInfo(r){
     var tip='已关联订单 '+nos.join('、')+'（'+by+'）';
     if(r.matchLevel==='soft'){
       var ag=_ordAgg[nos[0]];
-      tip='已关联订单 '+nos.join('、')+'，但回款 '+fmtN(r.amount)+' 元与订单 '+((ag&&ag.amt>0)?(fmtN(ag.amt)+' 元'):'（未填金额）')+'不一致，请核对';
+      tip='已关联订单 '+nos.join('、')+'，但回款 '+fmtM(r.amount)+' 元与订单 '+((ag&&ag.amt>0)?(fmtM(ag.amt)+' 元'):'（未填金额）')+'不一致，请核对';
     }else if(r.matchLevel==='near'){
       tip='按「前一天回款、次日发货」自动关联 '+nos.join('、')+'，请核对';
     }
@@ -4463,7 +4451,7 @@ function mpOrderCandHTML(p){
     h+='<div class="mch-row" title="已挂 '+orderPaidCnt(c.no)+' 笔回款" onclick="matchPick(\''+esc(c.no)+'\')">'
       +'<span class="mno">'+esc(c.no)+'</span>'
       +'<span>'+esc(c.date||'—')+'</span>'
-      +'<span class="ma">'+fmtN(c.amt)+' 元</span>'
+      +'<span class="ma">'+fmtM(c.amt)+' 元</span>'
       +'<span class="md">'+dtxt+'</span>'
       +'<span class="mt">'+payAmtTag(ok)+'</span>'
       +'<span class="mg">'+who+esc((c.names||[]).join('、'))+'</span>'
@@ -4479,7 +4467,7 @@ function mpPayPool(a){
     var res=[];
     for(var i=0;i<all.length;i++){
       var p=all[i].p;
-      if(((p.custName||'')+' '+(p.agentName||'')+' '+(p.payDate||'')+' '+fmtN(p.amount)+' '+(p.name||'')).indexOf(q)<0)continue;
+      if(((p.custName||'')+' '+(p.agentName||'')+' '+(p.payDate||'')+' '+fmtM(p.amount)+' '+(p.name||'')).indexOf(q)<0)continue;
       res.push(all[i]);
     }
     return {list:res.slice(0,60),tip:'搜索到的未匹配回款 '+Math.min(res.length,60)+' 条。'};
@@ -4522,7 +4510,7 @@ function mpPayCandHTML(a){
     var dtxt=list[i].diff==null?'—':(list[i].diff===0?'同一天':(list[i].diff>0?('订单晚 '+list[i].diff+' 天发货'):('订单早 '+(-list[i].diff)+' 天发货')));
     h+='<div class="mch-row" onclick="matchPick(\''+esc(a.no)+'\',\''+r.id+'\')">'
       +'<span class="mno">'+esc(r.payDate||'—')+'</span>'
-      +'<span class="ma">'+fmtN(r.amount)+' 元</span>'
+      +'<span class="ma">'+fmtM(r.amount)+' 元</span>'
       +'<span class="md">'+dtxt+'</span>'
       +'<span class="mt">'+payAmtTag(ok)+'</span>'
       +'<span class="mg">'+esc(r.custName||'')+'　'+esc(r.name||'')+'</span>'
@@ -4542,7 +4530,7 @@ function renderMatchPanel(){
       +'<span><em>回款日期</em> <b>'+esc(p.payDate||'—')+'</b></span>'
       +'<span><em>客户</em> '+esc(p.custName||'—')+'</span>'
       +'<span><em>代理商</em> '+esc(p.agentName||'—')+'</span>'
-      +'<span><em>回款金额</em> <b>'+fmtN(p.amount)+' 元</b></span>'
+      +'<span><em>回款金额</em> <b>'+fmtM(p.amount)+' 元</b></span>'
       +'<span><em>产品</em> '+esc((payItems(p)[0]||{}).name||p.name||'—')+'</span>'
       +'</div>';
     if(nos.length)h+='<div class="hint" style="margin-top:8px">已关联订单 <b>'+esc(nos.join('、'))+'</b>（'+(p.matchBy==='auto'?'系统自动匹配':'手动匹配')+'）　<button class="btn sm dgr" onclick="matchUnlink()">解除匹配</button></div>';
@@ -4561,8 +4549,8 @@ function renderMatchPanel(){
       +'<span><em>客户</em> '+esc(a.cust||'—')+'</span>'
       +'<span><em>代理商</em> '+esc(a.agent||'—')+'</span>'
       +'<span><em>发货日期</em> '+(a.date||'—')+'</span>'
-      +'<span><em>订单金额</em> <b>'+fmtN(a.amt)+' 元</b></span>'
-      +'<span><em>已回款</em> '+fmtN(orderPaid(a.no))+' 元 / '+orderPaidCnt(a.no)+' 笔</span>'
+      +'<span><em>订单金额</em> <b>'+fmtM(a.amt)+' 元</b></span>'
+      +'<span><em>已回款</em> '+fmtM(orderPaid(a.no))+' 元 / '+orderPaidCnt(a.no)+' 笔</span>'
       +'</div>';
     h+='<div class="hint" style="margin-top:8px">点下面任意一条未匹配回款，即关联到本订单。</div>';
     h+='<div style="margin-top:10px"><input class="search" style="max-width:250px" placeholder="搜索回款（客户 / 金额 / 日期）" value="'+esc(MP.q)+'" id="mpSearch" oninput="mpSetQ(this.value)"></div>';
@@ -4644,15 +4632,15 @@ function payCols(){
     {key:'cat',label:'客户分类',fmt:function(r){return r.cat?custCatTag(r.cat):'—';}},
     {key:'agentName',label:'代理商'},
     {key:'custName',label:'客户名称'},
-    {key:'amount',label:'回款金额',fmt:function(r){return fmtN(r.amount)+' 元'+(payAllRefund(r)?' <span class="tag c2">全返款</span>':'');},sumFn:function(rs){return fmtN(sumByPay(rs,'amount'));}},
+    {key:'amount',label:'回款金额',fmt:function(r){return fmtM(r.amount)+' 元'+(payAllRefund(r)?' <span class="tag c2">全返款</span>':'');},sumFn:function(rs){return fmtM(sumByPay(rs,'amount'));}},
     {key:'name',label:'产品名称',fmt:function(r){return r.name?(esc(r.name)+(r.gift?' <span class="tag c3">赠品</span>':'')):'—';}},
     {key:'spec',label:'规格',fmt:function(r){return esc(r.spec||'—');}},
     {key:'qty',label:'数量',fmt:function(r){return Number(r.qty)>0?fmtN(r.qty)+' 盒':'—';}},
-    {key:'supplyPrice',label:'供货价',fmt:function(r){return fmtN(Number(r.supplyPrice)||0);}},
-    {key:'invoicePrice',label:'开票单价',fmt:function(r){return fmtN(Number(r.invoicePrice)||0);}},
-    {key:'subtotal',label:'小计',fmt:function(r){return fmtN(Number(r.subtotal)||0);},sumFn:function(rs){return fmtN(sumCol(rs,'subtotal'));}},
-    {key:'rebate',label:'返利金额',fmt:function(r){return fmtN(r.rebate);},sumFn:function(rs){return fmtN(sumByPay(rs,'rebate'));}},
-    {key:'refund',label:'返款金额',fmt:function(r){return fmtN(r.refund);},sumFn:function(rs){return fmtN(sumByPay(rs,'refund'));}},
+    {key:'supplyPrice',label:'供货价',fmt:function(r){return fmtM(Number(r.supplyPrice)||0);}},
+    {key:'invoicePrice',label:'开票单价',fmt:function(r){return fmtM(Number(r.invoicePrice)||0);}},
+    {key:'subtotal',label:'小计',fmt:function(r){return fmtM(Number(r.subtotal)||0);},sumFn:function(rs){return fmtM(sumCol(rs,'subtotal'));}},
+    {key:'rebate',label:'返利金额',fmt:function(r){return fmtM(r.rebate);},sumFn:function(rs){return fmtM(sumByPay(rs,'rebate'));}},
+    {key:'refund',label:'返款金额',fmt:function(r){return fmtM(r.refund);},sumFn:function(rs){return fmtM(sumByPay(rs,'refund'));}},
     {key:'invoice',label:'发票',fmt:function(r){return r.invoice==='是'?'<span class="tag ok">☑</span>':'<span class="tag warn">☒</span>';}},
     {key:'shipStatus',label:'发货状态',fmt:function(r){return r.shipStatus==='未发货'?'<span class="tag warn">未发货</span>':'<span class="tag ok">已发货</span>';}},
     {key:'match',label:'订单匹配',fmt:function(r){var m=payMatchInfo(r);return '<span class="tag '+m.c+'" title="'+esc(m.tip)+'">'+m.t+'</span>';}}
@@ -4691,7 +4679,7 @@ function drawPay(vs){
   var card=document.createElement('div');card.className='card pay-card';
   var my=curPayYm();
   var title=vs==='month'?('当月回款明细（'+my.replace('-','/')+'）'+(my!==curYm()?'<span class="tag warn" style="margin-left:8px">本月暂未录入，显示上月</span>':'')):'全部回款明细';
-  card.innerHTML='<div class="card-hd"><h3>'+title+'</h3><div class="sp"><span class="tag ok">回款合计 '+fmtN(sumByPay(rows,'amount'))+' 元</span></div></div>'+
+  card.innerHTML='<div class="card-hd"><h3>'+title+'</h3><div class="sp"><span class="tag ok">回款合计 '+fmtM(sumByPay(rows,'amount'))+' 元</span></div></div>'+
     '<div class="card-bd">'+smartTableHTML('pay',payCols(),payOutRows(rows),function(r){
       if(r.chkHide)return '';   /* 同一笔回款只在首行显示操作按钮 */
       return actB(r.id,'openPayForm','delPay')+'<button class="btn sm" onclick="openMatchPanel(\'pay\',\''+r.id+'\')">匹配</button>';
@@ -4703,17 +4691,17 @@ function payYearCard(){
   var rows=db.payments.filter(function(p){return (p.payDate||'').slice(0,4)===String(y);});
   var total=0;rows.forEach(function(p){total+=Number(p.amount)||0;});
   var card=document.createElement('div');card.className='card pay-card';
-  card.innerHTML='<div class="card-hd"><h3>年度回款统计（'+y+'年）</h3><div class="sp"><span class="tag ok">年度回款合计 '+fmtN(total)+' 元</span></div></div>';
+  card.innerHTML='<div class="card-hd"><h3>年度回款统计（'+y+'年）</h3><div class="sp"><span class="tag ok">年度回款合计 '+fmtM(total)+' 元</span></div></div>';
   var bd=document.createElement('div');bd.className='card-bd';
   var m=[];for(var i=1;i<=12;i++)m.push({m:i,amt:0});
   rows.forEach(function(p){var mm=parseInt((p.payDate||'').slice(5,7),10);if(mm>=1&&mm<=12)m[mm-1].amt+=Number(p.amount)||0;});
   var max=0;m.forEach(function(x){if(x.amt>max)max=x.amt;});
   var h='<div class="sec-title">月度回款</div>';
-  if(max){m.forEach(function(x){h+='<div class="bar-row"><span class="bl" style="width:56px">'+x.m+'月</span><span class="bt"><span class="bf" style="width:'+(x.amt/max*100)+'%;background:linear-gradient(90deg,var(--accent-g1),var(--accent-d))"></span></span><span class="bv" style="width:120px">'+fmtN(x.amt)+' 元</span></div>';});}
+  if(max){m.forEach(function(x){h+='<div class="bar-row"><span class="bl" style="width:56px">'+x.m+'月</span><span class="bt"><span class="bf" style="width:'+(x.amt/max*100)+'%;background:linear-gradient(90deg,var(--accent-g1),var(--accent-d))"></span></span><span class="bv" style="width:120px">'+fmtM(x.amt)+' 元</span></div>';});}
   else h+='<div class="empty">本年暂无回款</div>';
   var byCat={};rows.forEach(function(p){byCat[p.cat]=(byCat[p.cat]||0)+(Number(p.amount)||0);});
   h+='<div class="sec-title" style="margin-top:16px">客户分类汇总</div>';
-  h+='<div>'+(Object.keys(byCat).map(function(k){return k+'：<b>'+fmtN(byCat[k])+'</b> 元';}).join('　')||'无')+'</div>';
+  h+='<div>'+(Object.keys(byCat).map(function(k){return k+'：<b>'+fmtM(byCat[k])+'</b> 元';}).join('　')||'无')+'</div>';
   bd.innerHTML=h;card.appendChild(bd);
   return card;
 }
@@ -4726,7 +4714,7 @@ function delPay(id){
 function exportPay(vs){
   if(vs==='year'){
     var y=new Date().getFullYear();
-    var cols=[{key:'month',label:'月份'},{key:'amt',label:'回款金额',fmt:function(r){return fmtN(r.amt);}}];
+    var cols=[{key:'month',label:'月份'},{key:'amt',label:'回款金额',fmt:function(r){return fmtM(r.amt);}}];
     var m=[];for(var i=1;i<=12;i++)m.push({month:i+'月',amt:0});
     db.payments.forEach(function(p){if((p.payDate||'').slice(0,4)===String(y)){var mm=parseInt((p.payDate||'').slice(5,7),10);if(mm>=1&&mm<=12)m[mm-1].amt+=Number(p.amount)||0;}});
     m.push({month:'年度合计',amt:sumCol(m,'amt')});
@@ -4904,7 +4892,7 @@ function payShipFill(){
       var sp=Number(o.supplyPrice)||0;
       var st=r2(ip*q),rb=r2((ip-sp)*q),tx=payTaxCalc(ip,sp,q);
       qty+=q;sub+=st;rf+=rb;tax+=tx;
-      rows.push('<tr><td>'+esc(p.name||o.prodLabel)+'</td><td>'+esc(p.spec||'')+'</td><td>'+q+'</td><td>'+fmtN(o.basePrice)+'</td><td>'+fmtN(sp)+'</td><td>'+fmtN(ip)+'</td><td>'+fmtN(st)+'</td><td>'+fmtN(rb)+'</td></tr>');
+      rows.push('<tr><td>'+esc(p.name||o.prodLabel)+'</td><td>'+esc(p.spec||'')+'</td><td>'+q+'</td><td>'+fmtM(o.basePrice)+'</td><td>'+fmtM(sp)+'</td><td>'+fmtM(ip)+'</td><td>'+fmtM(st)+'</td><td>'+fmtM(rb)+'</td></tr>');
     }
   }
   if(first){
@@ -5533,9 +5521,9 @@ function policyCols(){
     {key:'prodCat',label:'产品分类',fmt:function(r){return policyProdCatTag(r.prodCat);}},
     {key:'prodName',label:'产品名称',fmt:function(r){return esc(r.prodName||'—');}},
     {key:'spec',label:'产品规格',fmt:function(r){return esc(r.spec||'—');}},
-    {key:'basePrice',label:'底价',fmt:function(r){return fmtN(r.basePrice);}},
-    {key:'supplyPrice',label:'供货价',fmt:function(r){return fmtN(r.supplyPrice);}},
-    {key:'invoicePrice',label:'开票价',fmt:function(r){return fmtN(r.invoicePrice);}},
+    {key:'basePrice',label:'底价',fmt:function(r){return fmtM(r.basePrice);}},
+    {key:'supplyPrice',label:'供货价',fmt:function(r){return fmtM(r.supplyPrice);}},
+    {key:'invoicePrice',label:'开票价',fmt:function(r){return fmtM(r.invoicePrice);}},
     {key:'pType',label:'政策类型',fmt:function(r){
       var t=policyType(r);
       return '<span class="tag '+(t==='阶段性返点'?'c3':(t==='返点'?'c2':'c1'))+'">'+esc(t)+'</span>';
@@ -5557,14 +5545,14 @@ function policyCols(){
     {key:'actual',label:'区间回款（净）',fmt:function(r){
       if(!policyStage(r))return '—';
       var s=policyStageStat(r);
-      return '<span title="毛回款 '+esc(fmtN(s.gross))+' 元，扣返利 '+esc(fmtN(s.rebate))+'、扣返款 '+esc(fmtN(s.refund))+' 元">'+esc(fmtN(s.net))+' 元</span>';
+      return '<span title="毛回款 '+esc(fmtM(s.gross))+' 元，扣返利 '+esc(fmtM(s.rebate))+'、扣返款 '+esc(fmtM(s.refund))+' 元">'+esc(fmtM(s.net))+' 元</span>';
     }},
     {key:'stat',label:'达成情况',fmt:function(r){
       if(!policyStage(r))return '—';
       var s=policyStageStat(r);
-      return '<span title="目标 '+esc(fmtN(s.target))+' 元 · 要求状态 '+esc(s.reqState)+'">'+s.pct+'%</span> '+policyStageTag(s.status);
+      return '<span title="目标 '+esc(fmtM(s.target))+' 元 · 要求状态 '+esc(s.reqState)+'">'+s.pct+'%</span> '+policyStageTag(s.status);
     }},
-    {key:'refund',label:'返款参考',fmt:function(r){return fmtN(Math.round(policyRefund(r)*100)/100);}}
+    {key:'refund',label:'返款参考',fmt:function(r){return fmtM(Math.round(policyRefund(r)*100)/100);}}
   ];
 }
 /* 产品名称 / 规格候选：按产品分类过滤
@@ -5662,14 +5650,14 @@ function policyStageBoardHTML(){
     h+='<div class="bar-row pstage-row" title="'+esc('统计区间 '+(r.startDate||'—')+' ~ '+(r.endDate||'—')+'（点开结算明细）')+'" onclick="openPolicySettle(\''+r.id+'\')">'
       +'<span class="bl" title="'+esc(nm)+'">'+esc(nm)+'</span>'
       +'<span class="bt"><span class="bf" style="width:'+w+'%;'+(s.done?'background:linear-gradient(90deg,#34c759,#1d7a34)':'')+'"></span></span>'
-      +'<span class="bv">净回款 '+fmtN(s.net)+' / 目标 '+fmtN(s.target)+' 元（'+s.pct+'%）'+policyStageTag(s.status)+'</span>'
+      +'<span class="bv">净回款 '+fmtM(s.net)+' / 目标 '+fmtM(s.target)+' 元（'+s.pct+'%）'+policyStageTag(s.status)+'</span>'
       +'</div>';
   }
   return '<div style="padding:2px 0 12px;border-bottom:1px solid var(--line);margin-bottom:12px">'
     +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">'
     +'<span style="font-size:13.5px;font-weight:700;color:var(--txt)">阶段性返点 · 结算进度</span>'
     +'<span class="tag c3">已完成 '+done+' / 共 '+list.length+' 条</span>'
-    +'<span class="tag c2">预计返点合计 '+fmtN(r2(pay))+' 元</span></div>'
+    +'<span class="tag c2">预计返点合计 '+fmtM(r2(pay))+' 元</span></div>'
     +h
     +'<div class="hint">区间回款按回款日期统计；返利、返款已从总回款中扣除后再合计。</div></div>';
 }
@@ -5737,16 +5725,16 @@ function policyStagePreview(){
     +'<div class="mch-sum">'
     +'<span><em>统计区间</em> <b>'+esc((r.startDate||'—')+' ~ '+(r.endDate||'—'))+'</b></span>'
     +'<span><em>统计范围</em> '+esc(r.scopeProd)+'</span>'
-    +'<span><em>区间回款（毛）</em> '+fmtN(s.gross)+' 元</span>'
-    +'<span><em>扣返利</em> −'+fmtN(s.rebate)+' 元</span>'
-    +'<span><em>扣返款</em> −'+fmtN(s.refund)+' 元</span>'
-    +'<span><em>净回款</em> <b>'+fmtN(s.net)+' 元</b>（'+s.rows.length+' 笔）</span>'
-    +'<span><em>回款目标</em> '+fmtN(s.target)+' 元</span>'
+    +'<span><em>区间回款（毛）</em> '+fmtM(s.gross)+' 元</span>'
+    +'<span><em>扣返利</em> −'+fmtM(s.rebate)+' 元</span>'
+    +'<span><em>扣返款</em> −'+fmtM(s.refund)+' 元</span>'
+    +'<span><em>净回款</em> <b>'+fmtM(s.net)+' 元</b>（'+s.rows.length+' 笔）</span>'
+    +'<span><em>回款目标</em> '+fmtM(s.target)+' 元</span>'
     +'<span><em>达成率</em> '+s.pct+'%</span>'
     +'<span><em>返点要求</em> '+esc(s.reqState)+'</span>'
     +'<span><em>结算状态</em> '+policyStageTag(s.status)+'</span>'
     +'<span><em>适用比例</em> '+s.rate+'%</span>'
-    +'<span><em>结算返点</em> <b>'+fmtN(s.pay)+' 元</b></span>'
+    +'<span><em>结算返点</em> <b>'+fmtM(s.pay)+' 元</b></span>'
     +'</div></div>';
 }
 function openPolicyForm(id){
@@ -5861,17 +5849,17 @@ function renderPolicySettle(){
     +'</div>';
   h+='<div class="wd-sec">区间回款结算<span class="sub">返利、返款已从总回款中扣除</span></div>';
   h+='<div class="mch-sum">'
-    +'<span><em>区间回款（毛）</em> '+fmtN(s.gross)+' 元</span>'
-    +'<span><em>扣返利</em> −'+fmtN(s.rebate)+' 元</span>'
-    +'<span><em>扣返款</em> −'+fmtN(s.refund)+' 元</span>'
-    +'<span><em>净回款</em> <b>'+fmtN(s.net)+' 元</b>（'+s.rows.length+' 笔）</span>'
-    +'<span><em>回款目标</em> '+fmtN(s.target)+' 元</span>'
+    +'<span><em>区间回款（毛）</em> '+fmtM(s.gross)+' 元</span>'
+    +'<span><em>扣返利</em> −'+fmtM(s.rebate)+' 元</span>'
+    +'<span><em>扣返款</em> −'+fmtM(s.refund)+' 元</span>'
+    +'<span><em>净回款</em> <b>'+fmtM(s.net)+' 元</b>（'+s.rows.length+' 笔）</span>'
+    +'<span><em>回款目标</em> '+fmtM(s.target)+' 元</span>'
     +'<span><em>达成率</em> '+(s.target>0?s.pct+'%':'—')+'</span>'
     +'<span><em>金额要求</em> '+(s.amtOk?'<span class="tag ok">已达成</span>':'<span class="tag warn">未达成</span>')+'</span>'
     +'<span><em>返点要求</em> '+esc(s.reqState)+'</span>'
     +'<span><em>结算状态</em> '+policyStageTag(s.status)+'</span>'
     +'<span><em>适用比例</em> '+s.rate+'%（'+(s.done?'完成':'未完成')+'）</span>'
-    +'<span><em>结算返点</em> <b>'+fmtN(s.pay)+' 元</b></span>'
+    +'<span><em>结算返点</em> <b>'+fmtM(s.pay)+' 元</b></span>'
     +'</div>';
   h+='<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
     +'<span style="font-size:12.5px;color:var(--sub)">返点要求标记：</span>'
@@ -5890,10 +5878,10 @@ function renderPolicySettle(){
       for(var j=0;j<its.length;j++)if(its[j].name)ns.push(its[j].name);
       var net=(Number(p.amount)||0)-(Number(p.rebate)||0)-(Number(p.refund)||0);
       h+='<tr><td>'+esc(p.payDate||'—')+'</td><td class="mono">'+esc(payShipNo(p)||'—')+'</td><td>'+esc(ns.join('、')||p.name||'—')+'</td>'
-        +'<td>'+fmtN(p.amount)+'</td><td>'+(Number(p.rebate)?'−'+fmtN(p.rebate):'—')+'</td>'
-        +'<td>'+(Number(p.refund)?'−'+fmtN(p.refund):'—')+'</td><td><b>'+fmtN(net)+'</b></td></tr>';
+        +'<td>'+fmtM(p.amount)+'</td><td>'+(Number(p.rebate)?'−'+fmtM(p.rebate):'—')+'</td>'
+        +'<td>'+(Number(p.refund)?'−'+fmtM(p.refund):'—')+'</td><td><b>'+fmtM(net)+'</b></td></tr>';
     }
-    h+='</tbody><tfoot><tr><td colspan="3"><b>合计</b></td><td><b>'+fmtN(s.gross)+'</b></td><td><b>−'+fmtN(s.rebate)+'</b></td><td><b>−'+fmtN(s.refund)+'</b></td><td><b>'+fmtN(s.net)+'</b></td></tr></tfoot></table></div>';
+    h+='</tbody><tfoot><tr><td colspan="3"><b>合计</b></td><td><b>'+fmtM(s.gross)+'</b></td><td><b>−'+fmtM(s.rebate)+'</b></td><td><b>−'+fmtM(s.refund)+'</b></td><td><b>'+fmtM(s.net)+'</b></td></tr></tfoot></table></div>';
   }
   if(r.note)h+='<div class="hint" style="margin-top:10px">备注：'+esc(r.note)+'</div>';
   document.getElementById('wdTitle').textContent='阶段性返点结算 · '+(r.prodName||'');
@@ -6663,7 +6651,7 @@ function prodCatTag(c){
 }
 function prodPrice(r,key){
   var v=Number(r&&r[key]);
-  return (r&&r[key]!=null&&r[key]!==''&&!isNaN(v)&&v>0)?fmtN(v):'—';
+  return (r&&r[key]!=null&&r[key]!==''&&!isNaN(v)&&v>0)?fmtM(v):'—';
 }
 function renderProd(c){
   setPage(getMod('prod'),function(root){
@@ -6838,7 +6826,7 @@ function filterProdo(){
 }
 function prodoV(r,key){
   var v=Number(r&&r[key]);
-  return (r&&r[key]!=null&&r[key]!==''&&!isNaN(v)&&v>0)?fmtN(v):'—';
+  return (r&&r[key]!=null&&r[key]!==''&&!isNaN(v)&&v>0)?fmtM(v):'—';
 }
 function prodoColsS(){
   return [
@@ -6850,8 +6838,8 @@ function prodoColsS(){
     {key:'custCat',label:'客户分类',fmt:function(r){return r.custCat?custCatTag(r.custCat):'—';}},
     {key:'agent',label:'代理商',fmt:function(r){return esc(r.agent||'—');}},
     {key:'custName',label:'客户名称',fmt:function(r){return esc(r.custName||'—');}},
-    {key:'amount',label:'订单金额',fmt:function(r){return prodoV(r,'amount');},sumFn:function(rs){return fmtN(sumCol(rs,'amount'));}},
-    {key:'prepaid',label:'预付款金额',fmt:function(r){return prodoV(r,'prepaid');},sumFn:function(rs){return fmtN(sumCol(rs,'prepaid'));}},
+    {key:'amount',label:'订单金额',fmt:function(r){return prodoV(r,'amount');},sumFn:function(rs){return fmtM(sumCol(rs,'amount'));}},
+    {key:'prepaid',label:'预付款金额',fmt:function(r){return prodoV(r,'prepaid');},sumFn:function(rs){return fmtM(sumCol(rs,'prepaid'));}},
     {key:'status',label:'订单进展',fmt:function(r){return prodoStatusTag(r.status);}},
     {key:'process',label:'工序',fmt:function(r){return esc(r.process||'—');}},
     {key:'shipDate',label:'出货时间',fmt:function(r){return esc(r.shipDate||'—');}}
@@ -7834,9 +7822,9 @@ function voiceAnalyze(raw,kindSel){
     rows.push(['发货日期',d.date]);
     rows.push(['产品',prod?prodLabel(prod):'未识别（表单里请选产品）',!prod]);
     rows.push(['数量',qty>0?(qty+' 盒'+(q.unit&&q.unit!=='盒'?'（按 '+q.unit+' 折算）':'')):'未识别',!(qty>0)]);
-    if(!isNaN(sup))rows.push(['供货价',fmtN(sup)+' 元/盒']);
-    if(!isNaN(inv))rows.push(['开票价',fmtN(inv)+' 元/盒']);
-    if(!isNaN(amount))rows.push(['金额',fmtN(amount)+' 元']);
+    if(!isNaN(sup))rows.push(['供货价',fmtM(sup)+' 元/盒']);
+    if(!isNaN(inv))rows.push(['开票价',fmtM(inv)+' 元/盒']);
+    if(!isNaN(amount))rows.push(['金额',fmtM(amount)+' 元']);
     rows.push(['付款方式',payTerm||'现款']);
     if(!no)warn.push('没有听出订单号，填入后请补填（订单号必填，可自定义）。');
     if(!custName&&!agentName)warn.push('没有匹配到客户档案，客户分类/代理商/客户名称请在表单里选择。');
@@ -7855,7 +7843,7 @@ function voiceAnalyze(raw,kindSel){
     rows.push(['代理商',agentName||'未识别',!agentName]);
     rows.push(['客户名称',custName||'未识别（表单里可选）',!custName]);
     rows.push(['回款日期',d.date]);
-    rows.push(['回款金额',!isNaN(amount)?(fmtN(amount)+' 元'):'未识别',isNaN(amount)]);
+    rows.push(['回款金额',!isNaN(amount)?(fmtM(amount)+' 元'):'未识别',isNaN(amount)]);
     if(type==='ship')rows.push(['发货单号',mo2.no||'未匹配（表单里勾选）',!mo2.no]);
     if(prod)rows.push(['产品',prodLabel(prod)]);
     if(qty>0)rows.push(['数量',qty+' 盒']);
@@ -7872,7 +7860,7 @@ function voiceAnalyze(raw,kindSel){
     rows.push(['客户名称',custName||'未识别',!custName]);
     rows.push(['产品名称',prodName||'未识别',!prodName]);
     rows.push(['预选规格',prod?prod.spec:(vSpecStr(t)||'未识别'),!(prod||vSpecStr(t))]);
-    rows.push(['报价',!isNaN(price)?(fmtN(price)+' 元'):(!isNaN(amount)?(fmtN(amount)+' 元'):'未识别')]);
+    rows.push(['报价',!isNaN(price)?(fmtM(price)+' 元'):(!isNaN(amount)?(fmtM(amount)+' 元'):'未识别')]);
     if(!prodName)warn.push('产品名称请在表单里补全（新品可能还没有建档，属于正常）。');
   }else{
     rows.push(['模板','客户档案']);
@@ -8141,11 +8129,10 @@ function vToast(msg){
 
 /* ================= 初始化 ================= */
 initDocInput();
-var _pwPriced=pwMigratePrices();   /* 挂网价格调整：只跑一次，之后以最后一次改动为准 */
 var _purged=purgeDropProds();      /* 一次性清理停售规格：只跑一次，删除走墓碑同步 */
 render();
 initCloud();
-if(_pwPriced||_purged)setTimeout(function(){_dirty=true;if(cloudReady)flushPush();},900);
+if(_purged)setTimeout(function(){_dirty=true;if(cloudReady)flushPush();},900);
 </script>
 </body>
 </html>
