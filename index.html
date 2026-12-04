@@ -264,6 +264,25 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .mcal-g .dd{padding:4.5px 0;border-radius:50%;color:#3a3a3c;position:relative}
 .mcal-g .dd.tdy{background:linear-gradient(135deg,#7bc47f,#3a9e5f);color:#fff;font-weight:800}
 .mcal-g .dd.ev::after{content:'';position:absolute;left:50%;bottom:1px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--accent)}
+.mcal-g .dd.day{cursor:pointer;transition:background .15s}
+.mcal-g .dd.day:hover{background:#f3e8d2;color:#6b4900}
+.mcal-g .dd.day.tdy:hover{background:linear-gradient(135deg,#6fbd73,#329659);color:#fff}
+.mcal-nav{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px}
+.mcal-nav .btn{padding:1px 7px;line-height:18px;min-width:24px}
+.day-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.day-sum{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--sub)}
+.day-sec{margin-top:14px;border-top:1px dashed var(--line);padding-top:10px}
+.day-sec-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;font-weight:700;font-size:13px}
+.day-empty{padding:12px;text-align:center;color:var(--sub);background:#faf8f3;border-radius:9px;font-size:12px}
+.day-item{display:flex;align-items:flex-start;gap:7px;padding:7px 4px;border-bottom:1px solid #f1eee7;font-size:12.5px}
+.day-item:last-child{border-bottom:0}
+.day-item.done .day-txt{text-decoration:line-through;color:var(--sub)}
+.day-txt{flex:1;min-width:0;word-break:break-word}
+.day-acts{display:flex;gap:4px;flex-shrink:0}
+.day-acts .btn{padding:1px 7px;font-size:11px}
+.day-biz{background:#faf8f3;border:1px solid #f0ece3;border-radius:10px;padding:10px;margin-bottom:10px}
+.day-add{display:flex;gap:6px;margin-top:8px}
+.day-add input{flex:1}
 .mcal-tip{margin-top:8px;font-size:11px;color:var(--sub);text-align:center}
 @media(max-width:900px){
   .dash-stats{grid-template-columns:1fr 1fr}
@@ -821,7 +840,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261204h',_verChecking=false;
+var APP_VER='20261204i',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2377,7 +2396,7 @@ function dashWeekHTML(a){
         +(it.late?'<span class="tag warn">已过期</span>':'')+'</div>';
     }
     if(its.length>3)th+='<div class="wtodo more">…还有 '+(its.length-3)+' 项</div>';
-    rows+='<div class="wsch-row'+(ds===a.td?' today':'')+'"><span class="wsch-day">周'+WEEK[i]
+    rows+='<div class="wsch-row'+(ds===a.td?' today':'')+'"><span class="wsch-day" style="cursor:pointer" onclick="dashDay(\''+ds+'\')" title="点击编辑当日日程">周'+WEEK[i]
       +'<small>'+p2(dt.getMonth()+1)+'/'+p2(dt.getDate())+'</small></span>'
       +'<span class="wsch-main"><span class="wsch-ev">'+evh+'</span>'+th+'</span></div>';
   }
@@ -2386,22 +2405,106 @@ function dashWeekHTML(a){
     +'<div class="wsch-sum"><span>本周订单 <b>'+sum.o+'</b> 笔</span><span>回款 <b>'+fmtM(sum.p)+'</b> 元</span><span>业务待办 <b>'+bizN+'</b> 项</span></div></div>'
     +cal+'</div>';
 }
+/* 首页迷你日历：可切月、点任意一天打开当日日程编辑窗 */
+var _calShift=0;
+function calShift(n){_calShift+=n;render();}
+function calNow(){_calShift=0;render();}
 function dashMiniCal(a){
-  var now=new Date(),y=now.getFullYear(),m=now.getMonth();
+  var now=new Date(),cur=new Date(now.getFullYear(),now.getMonth()+_calShift,1);
+  var y=cur.getFullYear(),m=cur.getMonth(),ym=y+'-'+p2(m+1);
   var first=new Date(y,m,1),fdow=(first.getDay()+6)%7,dim=new Date(y,m+1,0).getDate();
   var ev={},i;
-  for(i=0;i<db.orders.length;i++){var s=db.orders[i].shipDate||'';if(s.slice(0,7)===a.ym)ev[s]=1;}
-  for(i=0;i<db.payments.length;i++){var s2=db.payments[i].payDate||'';if(s2.slice(0,7)===a.ym)ev[s2]=1;}
-  for(i=0;i<db.todos.length;i++){var s3=db.todos[i].date||'';if(s3.slice(0,7)===a.ym)ev[s3]=1;}
-  for(i=0;i<db.logs.length;i++){var s4=String(db.logs[i].planDate||'')||String(db.logs[i].date||'');if(db.logs[i].done)continue;if(s4&&s4.slice(0,7)===a.ym)ev[s4]=1;}
-  for(i=0;i<db.develop.length;i++){var s5=String(db.develop[i].orderDate||db.develop[i].date||'');if(db.develop[i].done)continue;if(s5&&s5.slice(0,7)===a.ym)ev[s5]=1;}
+  for(i=0;i<db.orders.length;i++){var s=db.orders[i].shipDate||'';if(s.slice(0,7)===ym)ev[s]=1;}
+  for(i=0;i<db.payments.length;i++){var s2=db.payments[i].payDate||'';if(s2.slice(0,7)===ym)ev[s2]=1;}
+  for(i=0;i<db.todos.length;i++){var s3=db.todos[i].date||'';if(s3.slice(0,7)===ym)ev[s3]=1;}
+  for(i=0;i<db.logs.length;i++){var s4=String(db.logs[i].planDate||'')||String(db.logs[i].date||'');if(db.logs[i].done)continue;if(s4&&s4.slice(0,7)===ym)ev[s4]=1;}
+  for(i=0;i<db.develop.length;i++){var s5=String(db.develop[i].orderDate||db.develop[i].date||'');if(db.develop[i].done)continue;if(s5&&s5.slice(0,7)===ym)ev[s5]=1;}
   var g='<span class="wd">一</span><span class="wd">二</span><span class="wd">三</span><span class="wd">四</span><span class="wd">五</span><span class="wd">六</span><span class="wd">日</span>';
   for(i=0;i<fdow;i++)g+='<span class="dd"></span>';
   for(var d=1;d<=dim;d++){var ds=y+'-'+p2(m+1)+'-'+p2(d);
-    g+='<span class="dd'+(ds===a.td?' tdy':(ev[ds]?' ev':''))+'">'+d+'</span>';
+    g+='<span class="dd day'+(ds===today()?' tdy':(ev[ds]?' ev':''))+'" onclick="dashDay(\''+ds+'\')" title="点击编辑 '+ds+' 的日程">'+d+'</span>';
   }
-  return '<div class="mcal"><div class="mcal-hd">'+y+' 年 '+(m+1)+' 月</div><div class="mcal-g">'+g+'</div>'
-    +'<div class="mcal-tip">圆点 = 当日有订单 / 回款 / 待办</div></div>';
+  return '<div class="mcal"><div class="mcal-nav"><button class="btn ghost sm" onclick="calShift(-1)">‹</button>'
+    +'<b style="font-size:13px">'+y+' 年 '+(m+1)+' 月</b><button class="btn ghost sm" onclick="calShift(1)">›</button>'
+    +(_calShift?'<button class="btn ghost sm" onclick="calNow()">本月</button>':'')+'</div><div class="mcal-g">'+g+'</div>'
+    +'<div class="mcal-tip">点击日期可编辑当日日程 · 圆点 = 有安排</div></div>';
+}
+/* 点击日历某天 → 当日日程编辑窗（订单/回款/物流只读展示，待办/记录/新品可编辑） */
+function dashDay(ds){
+  var h=dashDayHTML(ds);
+  openWaveModal(ds+' · 日程',h);
+}
+function dashDayHTML(ds){
+  var wd='日一二三四五六'[new Date(ds+'T00:00:00').getDay()],i;
+  var os=db.orders.filter(function(o){return o.shipDate===ds;});
+  var ps=db.payments.filter(function(p){return p.payDate===ds;});
+  var ss=db.shipments.filter(function(s){return s.shipDate===ds;});
+  var ts=(db.todos||[]).filter(function(t){return t.date===ds;});
+  var ls=db.logs.filter(function(l){return String(l.planDate||l.date||'')===ds;});
+  var vs=db.develop.filter(function(v){return String(v.orderDate||v.date||'')===ds;});
+  var paySum=0;for(i=0;i<ps.length;i++)paySum+=Number(ps[i].amount)||0;
+  var h='<div class="day-head"><div><b>'+ds+'</b> <span class="tag c3">星期'+wd+'</span></div>'
+    +'<div class="day-acts"><button class="btn pri sm" onclick="openTodoForm(null,\''+ds+'\')">+ 待办</button>'
+    +'<button class="btn sm" onclick="closeWaveDetail();openLogForm(null,{date:\''+ds+'\'})">+ 工作记录</button></div></div>'
+    +'<div class="day-sum"><span class="tag c1">订单 '+os.length+' 笔</span><span class="tag ok">回款 '+fmtM(paySum)+' 元</span>'
+    +'<span class="tag">物流 '+ss.length+' 条</span><span class="tag c2">待办 '+(ts.filter(function(t){return !t.done;}).length+ls.filter(function(l){return !l.done;}).length+vs.filter(function(v){return !v.done;}).length)+' 项</span></div>';
+  /* 业务概况 */
+  h+='<div class="day-sec"><div class="day-sec-hd"><span>业务动态</span><button class="btn ghost sm" onclick="cur=\'order\';closeWaveDetail();render()">销售订单 ›</button></div>';
+  if(!os.length&&!ss.length&&!ps.length)h+='<div class="day-empty">当天暂无订单 / 发货 / 回款</div>';
+  else{
+    h+='<div class="day-biz">';
+    for(i=0;i<os.length;i++){var o=os[i];h+='<div class="day-item"><span class="tag c1">订单</span><span class="day-txt">'+esc(o.no+' · '+(o.custName||o.agentName||'')+(o.prodLabel?' · '+o.prodLabel:''))+'</span><span class="tag">'+fmtM(Number(o.amount)||0)+' 元</span></div>';}
+    for(i=0;i<ss.length;i++){var s=ss[i];h+='<div class="day-item"><span class="tag ok">发货</span><span class="day-txt">'+esc((s.prodLabel||'')+' · '+(s.logistics||'')+' '+(s.tracking||''))+'</span><button class="btn ghost sm" onclick="cur=\'ship\';closeWaveDetail();render()">查看</button></div>';}
+    for(i=0;i<ps.length;i++){var p=ps[i];h+='<div class="day-item"><span class="tag ok">回款</span><span class="day-txt">'+esc((p.custName||p.agentName||'')+' · '+(p.shipNo||''))+'</span><span class="tag ok">'+fmtM(Number(p.amount)||0)+' 元</span></div>';}
+    h+='</div>';
+  }
+  h+='</div>';
+  /* 手动待办 */
+  h+='<div class="day-sec"><div class="day-sec-hd"><span>手动待办（'+ts.length+'）</span><button class="btn ghost sm" onclick="openTodoForm(null,\''+ds+'\')">+ 新增</button></div>';
+  if(!ts.length)h+='<div class="day-empty">当天还没有手动待办</div>';
+  else for(i=0;i<ts.length;i++){var t=ts[i];
+    h+='<div class="day-item'+(t.done?' done':'')+'"><span class="todo-box" onclick="dayToggleTodo(\''+t.id+'\',\''+ds+'\')">'+(t.done?'✓':'')+'</span><span class="day-txt">'+esc(t.text)+'</span>'
+      +'<span class="day-acts"><button class="btn ghost sm" onclick="openTodoForm(\''+t.id+'\',\''+ds+'\')">编辑</button><button class="btn ghost sm" onclick="dayDelTodo(\''+t.id+'\',\''+ds+'\')">删除</button></span></div>';
+  }
+  h+='</div>';
+  /* 工作记录 */
+  h+='<div class="day-sec"><div class="day-sec-hd"><span>工作记录（'+ls.length+'）</span><button class="btn ghost sm" onclick="closeWaveDetail();openLogForm(null,{date:\''+ds+'\'})">+ 新增</button></div>';
+  if(!ls.length)h+='<div class="day-empty">当天没有工作记录</div>';
+  else for(i=0;i<ls.length;i++){var l=ls[i];
+    h+='<div class="day-item'+(l.done?' done':'')+'"><span class="todo-box" onclick="dayToggleLog(\''+l.id+'\',\''+ds+'\')">'+(l.done?'✓':'')+'</span><span class="day-txt"><span class="tag c3">'+esc(l.item||l.type||'记录')+'</span> '+esc((l.custName||l.customer||'')+(l.custName||l.customer?' · ':'')+String(l.content||'').slice(0,80))+'</span>'
+      +'<span class="day-acts"><button class="btn ghost sm" onclick="closeWaveDetail();openLogForm(\''+l.id+'\')">编辑</button></span></div>';
+  }
+  h+='</div>';
+  /* 新品开发 */
+  h+='<div class="day-sec"><div class="day-sec-hd"><span>新品开发（'+vs.length+'）</span><button class="btn ghost sm" onclick="cur=\'dev\';closeWaveDetail();render()">进入模块 ›</button></div>';
+  if(!vs.length)h+='<div class="day-empty">当天没有新品开发安排</div>';
+  else for(i=0;i<vs.length;i++){var v=vs[i];
+    h+='<div class="day-item'+(v.done?' done':'')+'"><span class="todo-box" onclick="dayToggleDev(\''+v.id+'\',\''+ds+'\')">'+(v.done?'✓':'')+'</span><span class="day-txt"><span class="tag c2">新品</span> '+esc((v.custName||v.customer||'')+' · '+(v.name||''))+'</span>'
+      +'<span class="day-acts"><button class="btn ghost sm" onclick="closeWaveDetail();openDevForm(\''+v.id+'\')">编辑</button></span></div>';
+  }
+  h+='</div>';
+  return h;
+}
+/* 当日待办新增/编辑（日期可改） */
+function openTodoForm(id,ds){
+  var r=id?(db.todos||[]).filter(function(t){return t.id===id;})[0]:null;
+  closeWaveDetail();
+  openForm(id?'编辑待办':'新增待办',[
+    {key:'text',label:'待办内容',required:true,full:true,type:'textarea'},
+    {key:'date',label:'日期',type:'date',required:true}
+  ],r?{text:r.text,date:r.date||ds}:{text:'',date:ds||today()},function(v){
+    if(!String(v.text||'').trim()){alert('请填写待办内容');return;}
+    if(id){var o=(db.todos||[]).filter(function(t){return t.id===id;})[0];o.text=v.text;o.date=v.date;touch(o);}
+    else{(db.todos||(db.todos=[])).push({id:uid(),text:v.text,date:v.date,done:false,doneDate:''});}
+    save();closeModal();dashDay(v.date);
+  });
+}
+function dayToggleTodo(id,ds){toggleTodo(id);dashDay(ds);}
+function dayToggleLog(id,ds){toggleLogDone(id);dashDay(ds);}
+function dayToggleDev(id,ds){toggleDevDone(id);dashDay(ds);}
+function dayDelTodo(id,ds){
+  if(!confirm('确定删除这条待办？'))return;
+  delTodo(id);dashDay(ds);
 }
 /* ================= 首页产品一览（全部产品：年销量 / 订单件数 / 库存） =================
    口径：库存 = 销售库存各批号合计（件/盒）；订单件数 = 产品订单中同分类同名称同规格（OEM 再按代理商）合计件数；
