@@ -534,12 +534,13 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .ob-edit input,.ob-edit select{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:#fff}
 .ob-rows-wrap{overflow-x:auto}
 .ob-rows{width:100%;border-collapse:collapse;min-width:1080px}
-.ob-rows th{font-size:12px;color:var(--sub);text-align:left;padding:4px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ob-rows th{font-size:12px;color:var(--sub);text-align:center;padding:4px;border-bottom:1px solid var(--line);white-space:nowrap}
 .ob-rows td{padding:3px;border-bottom:1px dashed var(--line)}
-.ob-rows input{width:100%;min-width:60px;box-sizing:border-box;padding:5px 6px;border:1px solid var(--line);border-radius:7px;font-size:12.5px}
-.ob-amt{font-size:12.5px;font-weight:600;white-space:nowrap}
+.ob-rows input{width:100%;min-width:60px;box-sizing:border-box;padding:5px 6px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;text-align:center}
+.ob-amt{font-size:12.5px;font-weight:600;white-space:nowrap;text-align:right;display:block}
 .ob-prev{overflow:auto}
 .ob-prev .ob-page{box-shadow:var(--shadow);margin:0 auto 14px}
+#wdBody .ob-page{box-shadow:none;margin:0;min-height:0;width:24cm;transform-origin:top left}
 .ob-page{width:24cm;min-height:13.8cm;background:#fff;color:#000;font-family:'Songti SC','STSong','SimSun',serif;padding:5mm 7mm;box-sizing:border-box;display:flex;flex-direction:column}
 .ob-title{font-size:16pt;font-weight:700;text-align:center;letter-spacing:2px;white-space:nowrap}
 .ob-info{display:grid;grid-template-columns:1fr auto auto;gap:2px 20px;font-size:9.5pt;margin:4px 0 3px}
@@ -856,7 +857,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207m',_verChecking=false;
+var APP_VER='20261207n',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1875,14 +1876,14 @@ function obPageHTML(r,rows,pi,pn,sub,total){
     +'<table class="ob-tbl"><colgroup>'
     +'<col style="width:12.5%"><col style="width:13.5%"><col style="width:10%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:4.5%">'
     +'<col style="width:6.5%"><col style="width:7.5%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:8%">'
-    +'</colgroup><thead><tr><th class="l">药品通用名称</th><th>批准文号</th><th>规格</th><th>件装量</th><th>剂型</th><th>单位</th><th>数量</th><th>单价</th><th>金额</th><th>批号</th><th>生产日期</th><th>有效期至</th></tr></thead><tbody>';
+    +'</colgroup><thead><tr><th>药品通用名称</th><th>批准文号</th><th>规格</th><th>件装量</th><th>剂型</th><th>单位</th><th>数量</th><th>单价</th><th class="r">金额</th><th>批号</th><th>生产日期</th><th>有效期至</th></tr></thead><tbody>';
   for(var i=0;i<OB_PPAGE;i++){
     var row=rows[pi*OB_PPAGE+i];
     if(row&&row.name){
       var amt=obAmtOf(row);
-      h+='<tr><td class="l">'+esc(row.name)+'</td><td>'+esc(row.approveNo||'')+'</td><td>'+esc(row.spec||'')+'</td>'
+      h+='<tr><td>'+esc(row.name)+'</td><td>'+esc(row.approveNo||'')+'</td><td>'+esc(row.spec||'')+'</td>'
         +'<td>'+esc(row.pack||'')+'</td><td>'+esc(row.dosage||'')+'</td><td>'+esc(row.unit||'盒')+'</td>'
-        +'<td>'+esc(row.qty||'')+'</td><td class="r">'+(Number(row.price)?fmtM(Number(row.price)):'')+'</td>'
+        +'<td>'+esc(row.qty||'')+'</td><td>'+(Number(row.price)?fmtM(Number(row.price)):'')+'</td>'
         +'<td class="r">'+(amt?fmtM(amt):'')+'</td><td>'+esc(row.batchNo||'')+'</td><td>'+esc(row.prodDate||'')+'</td><td>'+esc(row.expire||'')+'</td></tr>';
     }else{
       h+='<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
@@ -1997,7 +1998,8 @@ function renderPrint(box){
     h+='<tr'+((j+1)%2===0?' class="z2"':'')+'><td>'+esc(r.no)+(r.pair==='neg'?' <span class="tag c3">差价</span>':'')+'</td><td>'+esc(r.shipDate||'')+'</td><td>'+esc(r.custName||'')+'</td>'
       +'<td>'+((r.rows||[]).filter(function(x){return x&&x.name;}).length)+'</td>'
       +'<td>'+fmtM(obTotalOf(r))+'</td><td>'+pn2+'</td>'
-      +'<td><button class="btn sm" onclick="obLoad(\''+r.id+'\');obDoPrint()">打印</button> '
+      +'<td><button class="btn sm" onclick="obShowDetail(\''+r.id+'\')">明细</button> '
+      +'<button class="btn ghost sm" onclick="obLoad(\''+r.id+'\');obDoPrint()">打印</button> '
       +'<button class="btn ghost sm" onclick="obExportExcelById(\''+r.id+'\')">导出</button> '
       +'<button class="btn ghost sm" onclick="obLoad(\''+r.id+'\')">编辑</button> '
       +'<button class="btn ghost sm" onclick="obDelRec(\''+r.id+'\')">删除</button></td></tr>';
@@ -2145,6 +2147,14 @@ function obDelRec(id){
   db.outbounds=db.outbounds.filter(function(x){return x.id!==id;});
   if(OB&&OB.id===id)OB=null;
   save();render();
+}
+function obShowDetail(id){
+  var rec=null;
+  for(var i=0;i<(db.outbounds||[]).length;i++)if(db.outbounds[i].id===id)rec=db.outbounds[i];
+  if(!rec)return;
+  document.getElementById('wdTitle').textContent='出库单明细 · '+esc(rec.no||'');
+  document.getElementById('wdBody').innerHTML=obPagesHTML(rec);
+  document.getElementById('wdMask').classList.add('show');
 }
 function obDoPrint(){
   if(!obSaveRec(true))return;
