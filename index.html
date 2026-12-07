@@ -119,9 +119,12 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 /* 列表横向滚动：滚动条常显（macOS 默认隐藏导致"滚轮不能用"的观感）；电脑端单元格单行不换行，宽表横向滚动 */
 .tbl-wrap{max-width:100%}
 .tbl-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
-.tbl-scroll::-webkit-scrollbar{height:9px}
-.tbl-scroll::-webkit-scrollbar-thumb{background:#c7c7cc;border-radius:8px}
+/* 列表滚动条统一样式：横向/竖向粗细一致（10px），视觉统一 */
+.tbl-scroll{scrollbar-width:thin;scrollbar-color:#c7c7cc transparent}
+.tbl-scroll::-webkit-scrollbar{width:10px;height:10px}
+.tbl-scroll::-webkit-scrollbar-thumb{background:#c7c7cc;border-radius:5px}
 .tbl-scroll::-webkit-scrollbar-track{background:transparent}
+.tbl-scroll::-webkit-scrollbar-corner{background:transparent}
 /* 横向滚动条：只保留表格自带的底部滚动条（滚动条就在表下方，更直观美观）；
    原先固定在工作台底部的 #hbar 横条已移除，避免同一份横向滚动出现两条滚动条 */
 /* 合并单元格（rowspan）：内容与标记上下左右居中 */
@@ -145,9 +148,22 @@ tbody tr.grp-last td{border-bottom:0}
 .tbl-scroll{overflow-x:auto;overflow-y:auto;max-height:calc(100vh - 180px)}
 .tbl-scroll th{position:sticky;top:0;z-index:3}
 .tbl-scroll th.stk{z-index:5}
-/* 左右分表（销售订单）：左右容器各自竖向滚动，scrollTop 由 JS 同步保持左右行对齐 */
-.split-left .tbl-scroll{overflow-x:hidden;overflow-y:auto;max-height:calc(100vh - 180px)}
+/* 左右分表（销售订单）：左右容器各自竖向滚动，scrollTop 由 JS 同步保持左右行对齐；
+   左侧冻结区不显示竖滚动条——唯一一条竖滚动条在右表最右侧 */
+.split-left .tbl-scroll{overflow-x:hidden;overflow-y:auto;max-height:calc(100vh - 180px);scrollbar-width:none}
+.split-left .tbl-scroll::-webkit-scrollbar{display:none;width:0;height:0}
 .split-right .tbl-scroll{overflow-y:auto;max-height:calc(100vh - 180px)}
+/* 分表横向滚动条：贯穿左右两表整个宽度（与单表模块一致）；右表自带横向滚动条在桌面端隐藏，由 JS 双向同步 */
+.split-wrap{display:flex;flex-direction:column}
+.split-hbar{height:10px;overflow-x:auto;overflow-y:hidden;display:none}
+.split-hbar>div{height:1px}
+.split-hbar::-webkit-scrollbar{height:10px}
+.split-hbar::-webkit-scrollbar-thumb{background:#c7c7cc;border-radius:5px}
+.split-hbar::-webkit-scrollbar-track{background:transparent}
+@media(min-width:561px){
+  .split-right .tbl-scroll{overflow-x:hidden}
+  .split-hbar.on{display:block}
+}
 @media(max-width:560px){
   .tbl-scroll{max-height:calc(100vh - 238px)}
   .split-left .tbl-scroll{overflow-x:auto;max-height:calc(100vh - 238px)}
@@ -158,6 +174,12 @@ tbody tr.grp-last td{border-bottom:0}
 @media(min-width:561px){
   .content{padding-bottom:0}
   .content>.card:last-child{margin-bottom:0}
+  /* 末尾卡片内边距去掉，表格多显示两行（表格自身高度由 JS 按屏幕计算） */
+  .card>.card-bd:last-child{padding-bottom:0}
+  /* 左侧导航栏固定不随页面滚动：长表单页（如出库单打印）页面滚动时导航保持原位 */
+  .app{padding-left:200px}
+  .sidebar{position:fixed;left:0;top:0;bottom:0;width:200px;height:auto;overflow-y:auto;scrollbar-width:none;z-index:60}
+  .sidebar::-webkit-scrollbar{display:none}
 }
 /* ================= 苹果风增强：马卡龙渐变 / 毛玻璃 / 圆角 / 移动端 ================= */
 html,body{max-width:100%;overflow-x:hidden}
@@ -874,7 +896,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207r',_verChecking=false;
+var APP_VER='20261207s',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1438,8 +1460,9 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
 function smartTableSplitHTML(mod,cols,rows,actionsFn,redraw,grp,splitN){
   /* 左表同订单相同内容按订单合并；行高由 tr 固定 38px，避免整行合并时塌陷 */
   var leftCols=cols.slice(0,splitN).map(function(c){var o={};for(var k in c)o[k]=c[k];o.stk=false;return o;}),rightCols=cols.slice(splitN);
-  var h='<div class="split-tbl"><div class="split-left">'+smartTableHTML(mod,leftCols,rows,null,redraw,grp,true)+'</div>'
-       +'<div class="split-right">'+smartTableHTML(mod,rightCols,rows,actionsFn,redraw,grp,true,true)+'</div></div>';
+  var h='<div class="split-wrap"><div class="split-tbl"><div class="split-left">'+smartTableHTML(mod,leftCols,rows,null,redraw,grp,true)+'</div>'
+       +'<div class="split-right">'+smartTableHTML(mod,rightCols,rows,actionsFn,redraw,grp,true,true)+'</div></div>'
+       +'<div class="split-hbar"><div></div></div></div>';
   colFilterData[mod]={cols:cols,rows:rows||[],redraw:redraw||null};
   return h;
 }
@@ -1497,7 +1520,92 @@ function stkLayout(){
     }
   }
 }
-function stkSync(){if(STK_RAF)return;STK_RAF=requestAnimationFrame(function(){STK_RAF=0;stkLayout();});}
+/* 明细表高度自适应：按表格实际位置算到屏幕底部，页面（工作台最右）不再出现第二条竖滚动条；
+   手机端还要扣掉底部固定导航条的高度 */
+/* 明细表高度自适应：按表格实际位置算到屏幕底部，页面（工作台最右）不再出现第二条竖滚动条；
+   长表单模块（表格起始位置已在屏幕之外）保持默认高度、由页面自身滚动 */
+function fitTblH(){
+  var ih=window.innerHeight,list=document.querySelectorAll('.tbl-scroll');
+  var navPad=6,sb=document.querySelector('.sidebar');
+  if(sb){var sr=sb.getBoundingClientRect();if(sr.top>ih/2&&sr.height<ih/2)navPad=ih-sr.top+8;}
+  var done=[];
+  for(var i=0;i<list.length;i++){
+    var t=list[i];
+    if(t.closest('.mask')||t.closest('.modal'))continue;   /* 弹窗内的表格不参与 */
+    var r=t.getBoundingClientRect();
+    if(!r.width)continue;
+    var top=r.top+window.scrollY;
+    /* 表格下方固定留白（卡片内边距、分表横条等）：与表格高度无关，可直接实测 */
+    var cardEl=t.closest('.card')||t.parentElement;
+    var below=Math.max(0,Math.round(cardEl.getBoundingClientRect().bottom-r.bottom));
+    var h=ih-top-below-navPad-2;
+    if(top>ih-260||h<300){ if(t.style.maxHeight)t.style.maxHeight='';continue; }  /* 长表单页：用默认高度 */
+    if(t.style.maxHeight!==h+'px')t.style.maxHeight=h+'px';
+    done.push(t);
+  }
+  /* 兜底收敛：仍有小溢出（其他元素占位）时把溢出量从表格高度里扣掉 */
+  for(var pass=0;pass<2&&done.length;pass++){
+    var over=document.documentElement.scrollHeight-ih;
+    if(over<=1||over>200)break;
+    for(var q=0;q<done.length;q++){
+      var mh=parseFloat(done[q].style.maxHeight)||0,nh=mh-over;
+      if(nh<200)nh=200;
+      done[q].style.maxHeight=nh+'px';
+    }
+  }
+}
+/* 贯穿式横向条与右表滚动位置按比例换算（条更宽，不能 1:1 同步，否则拖到头也滚不到表尾） */
+function hbarRange(bar,rt){
+  var bw=bar.clientWidth||1,rw=rt.clientWidth||1;
+  return {rr:Math.max(0,rt.scrollWidth-rw),br:Math.max(0,bar.scrollWidth-bw),rw:rw,bw:bw};
+}
+function hbarToTbl(bar,rt){
+  var g=hbarRange(bar,rt);
+  if(g.br<=0||g.rr<=0)return 0;
+  return Math.min(g.rr,Math.round(bar.scrollLeft*g.rr/g.br));
+}
+function tblToHbar(bar,rt){
+  var g=hbarRange(bar,rt);
+  if(g.br<=0||g.rr<=0)return 0;
+  return Math.min(g.br,Math.round(rt.scrollLeft*g.br/g.rr));
+}
+/* 分表横向滚动条：宽度贯穿左右两表；拖动它 → 滚动右表，右表滚动 → 反向同步 */
+function splitHBarLayout(){
+  var ws=document.querySelectorAll('.split-wrap');
+  for(var i=0;i<ws.length;i++){
+    var w=ws[i],bar=w.querySelector('.split-hbar'),rt=w.querySelector('.split-right .tbl-scroll');
+    if(!bar||!rt||!bar.firstElementChild)continue;
+    var sp=bar.firstElementChild,rw=rt.clientWidth||0,sw=rt.scrollWidth;
+    var can=rw>0&&sw>rw+2;
+    /* 条隐藏时 clientWidth 为 0，用外层宽度兜底（条与整张表同宽） */
+    var bw=bar.clientWidth||w.clientWidth||rw;
+    var need=can?Math.max(bw+1,Math.round(bw*sw/rw))+'px':'0px';
+    if(sp.style.width!==need)sp.style.width=need;
+    if(can!==bar.classList.contains('on'))bar.classList.toggle('on',can);
+    var bl=tblToHbar(bar,rt);
+    if(Math.abs(bar.scrollLeft-bl)>2)bar.scrollLeft=bl;
+  }
+}
+(function splitHBarSync(){
+  document.addEventListener('scroll',function(e){
+    var t=e.target;
+    if(!t||!t.classList)return;
+    var w=t.closest('.split-wrap');if(!w)return;
+    var bar=w.querySelector('.split-hbar'),rt=w.querySelector('.split-right .tbl-scroll');
+    if(!bar||!rt)return;
+    if(t===bar){var v=hbarToTbl(bar,rt);if(Math.abs(rt.scrollLeft-v)>1)rt.scrollLeft=v;}
+    else if(t===rt){var v2=tblToHbar(bar,rt);if(Math.abs(bar.scrollLeft-v2)>2)bar.scrollLeft=v2;}
+  },true);
+  /* 触控板横向轻扫：右表横向滚动条隐藏后原生手势失效，这里把 deltaX 转发给右表 */
+  document.addEventListener('wheel',function(e){
+    var t=e.target;
+    if(!t||!t.closest||Math.abs(e.deltaX)<2)return;
+    var rt=t.closest('.split-right');if(!rt)return;
+    var sc=rt.querySelector('.tbl-scroll');if(!sc)return;
+    e.preventDefault();sc.scrollLeft+=e.deltaX;
+  },{passive:false});
+})();
+function stkSync(){if(STK_RAF)return;STK_RAF=requestAnimationFrame(function(){STK_RAF=0;fitTblH();stkLayout();splitHBarLayout();});}
 if(typeof MutationObserver!=='undefined'){
   var stkHost=document.getElementById('content')||document.body;
   new MutationObserver(stkSync).observe(stkHost,{childList:true,subtree:true});
