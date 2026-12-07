@@ -856,7 +856,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207j',_verChecking=false;
+var APP_VER='20261207k',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1357,8 +1357,9 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
       gsame.push(flags);
     }
   }
+  var seqOff=noSeq?0:1;  /* 物理列偏移：有序号列时内容列 data-col 从 1 起 */
   var h='<div class="tbl-wrap"><div class="tbl-scroll"><table><colgroup data-autocol></colgroup><thead><tr>';
-  if(!noSeq)h+='<th'+(noStick?'':' class="stk stk-seq"')+' style="width:32px">序号</th>';
+  if(!noSeq)h+='<th data-col="0"'+(noStick?'':' class="stk stk-seq"')+' style="width:32px">序号</th>';
   /* 冻结列：列定义加 stk:true + w:固定宽度(px)，按声明顺序依次冻结（left=32px+前面冻结列宽累计）；
      无任何 stk 声明的模块保持旧行为：第一个内容列冻结 */
   var hasStk=false,firstStk=noStick?-1:0;
@@ -1370,9 +1371,9 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
   function stkCls(c){return hasStk?(cols[c].stk?' stk':''):(c===firstStk?' stk stk-1':'');}
   for(var i=0;i<cols.length;i++){
     var on=st[cols[i].key]?' on':'';
-    h+='<th'+(hasStk&&cols[i].stk?' class="stk"'+stkStyle(i):(i===firstStk&&!hasStk?' class="stk stk-1"':''))+'>'+cols[i].label+' <span class="flt'+on+'" onclick="openColFilter(\''+mod+'\',\''+cols[i].key+'\',this)" title="筛选">▾</span></th>';
+    h+='<th data-col="'+(i+seqOff)+'"'+(hasStk&&cols[i].stk?' class="stk"'+stkStyle(i):(i===firstStk&&!hasStk?' class="stk stk-1"':''))+'>'+cols[i].label+' <span class="flt'+on+'" onclick="openColFilter(\''+mod+'\',\''+cols[i].key+'\',this)" title="筛选">▾</span></th>';
   }
-  if(actionsFn)h+='<th style="width:130px">操作</th>';
+  if(actionsFn)h+='<th data-col="'+(cols.length+seqOff)+'" style="width:130px">操作</th>';
   h+='</tr></thead><tbody>';
   for(var r=0;r<rows.length;r++){
     var gg=hasGrp?rowG[r]:null;
@@ -1386,18 +1387,18 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
     cls=cls.replace(/\s+$/,'');
     h+='<tr'+(cls?' class="'+cls+'"':'')+' style="height:38px">';
     if(!noSeq){
-      if(grouped&&first)h+='<td'+(noStick?' class="mg"':' class="mg stk stk-seq"')+' rowspan="'+gcnt[gg]+'">'+rn+'</td>';
-      else if(!grouped)h+=(noStick?'<td>'+rn+'</td>':'<td class="stk stk-seq">'+rn+'</td>');
+      if(grouped&&first)h+='<td data-col="0"'+(noStick?' class="mg"':' class="mg stk stk-seq"')+' rowspan="'+gcnt[gg]+'">'+rn+'</td>';
+      else if(!grouped)h+=(noStick?'<td data-col="0">'+rn+'</td>':'<td data-col="0" class="stk stk-seq">'+rn+'</td>');
     }
     for(var c=0;c<cols.length;c++){
       var cc=cols[c],sc=stkCls(c),sty=(hasStk&&cc.stk)?stkStyle(c):'';
       if(grouped&&gsame[gg][c]){
-        if(first)h+='<td'+(sc?' class="mg'+sc+'"'+sty:'')+' rowspan="'+gcnt[gg]+'">'+ccell(r,c)+'</td>';
+        if(first)h+='<td data-col="'+(c+seqOff)+'"'+(sc?' class="mg'+sc+'"'+sty:'')+' rowspan="'+gcnt[gg]+'">'+ccell(r,c)+'</td>';
       }else{
-        h+='<td'+(sc?' class="'+sc.slice(1)+'"'+sty:'')+'>'+ccell(r,c)+'</td>';
+        h+='<td data-col="'+(c+seqOff)+'"'+(sc?' class="'+sc.slice(1)+'"'+sty:'')+'>'+ccell(r,c)+'</td>';
       }
     }
-    if(actionsFn)h+='<td class="act">'+actionsFn(rows[r])+'</td>';
+    if(actionsFn)h+='<td data-col="'+(cols.length+seqOff)+'" class="act">'+actionsFn(rows[r])+'</td>';
     h+='</tr>';
   }
   h+='</tbody><tfoot><tr>';
@@ -1442,13 +1443,15 @@ function stkLayout(){
       var px=Math.ceil(allTh[w].getBoundingClientRect().width);
       if(w===0&&firstIsSeq){var sq=t.querySelector('td.stk-seq');px=Math.max(32,Math.ceil((sq?sq.scrollWidth:22)+14));}
       else{
-        /* 表头可能比内容短（如“产品名称”），必须按整列实际内容取最大宽度，避免固定后文字溢出到相邻列 */
-        var colCells=t.querySelectorAll('tbody tr td:nth-child('+(w+1)+')');
+        /* 按 data-col 物理列索引取该列所有单元格（nth-child 会被分组 rowspan 打乱导致列错位）；取整列内容最大宽度 */
+        var colCells=t.querySelectorAll('tbody td[data-col="'+w+'"]');
         for(var q=0;q<colCells.length;q++){
           var qc=colCells[q];
           if(getComputedStyle(qc).display==='none')continue;
-          px=Math.max(px,Math.ceil(qc.scrollWidth)+14);
+          var sw=qc.scrollWidth;
+          if(sw>px)px=sw;
         }
+        px=Math.ceil(px)+14;
         if(px<40)px=40;
       }
       widths.push(px);total+=px;
@@ -1631,9 +1634,16 @@ function sortWithinGroups(rows,keyFn,cmp){
   }
   return rows;
 }
-/* 行的产品名称/规格（优先取产品档案，导入老数据无 pid 时回退 prodLabel） */
-function rowProdName(r){var p=findProd(r.pid)||{};return p.name||r.prodLabel||'';}
-function rowProdSpec(r){var p=findProd(r.pid)||{};return p.spec||'';}
+/* 行的产品名称/规格：销售订单明细以订单自己的 prodLabel「名称 规格」为准（同产品可不同规格，pid 也可能失效），产品档案兜底 */
+function rowProdParts(r){
+  var p=findProd(r.pid)||{},pl=String(r.prodLabel||'');
+  var name=p.name||'',spec='',i=pl.indexOf(' ');
+  if(i>0){if(!name)name=pl.slice(0,i).trim();spec=pl.slice(i+1).trim();}
+  if(!spec)spec=p.spec||'';
+  return {name:name||pl,spec:spec};
+}
+function rowProdName(r){return rowProdParts(r).name;}
+function rowProdSpec(r){return rowProdParts(r).spec;}
 
 /* ================= 弹窗表单引擎 ================= */
 var mFields=[],mSave=null,mPhotoVals={};
