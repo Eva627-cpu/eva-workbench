@@ -127,8 +127,9 @@ body.hbar-on .content{padding-bottom:40px}
 td.mg{vertical-align:middle;text-align:left}
 td.mg>.tag,td.mg>span.tag{display:inline-block;vertical-align:middle}
 td.mg input.chkbox{vertical-align:middle}
-tbody tr.grp-first td{border-top:1px solid var(--accent-g1)}
-tbody tr.grp-last td{border-bottom:1px solid var(--accent-g1)}
+/* 分组行不加额外上下边框：全部明细等高，避免横向滚动时冻结区与滑动区上下微跳 */
+tbody tr.grp-first td{border-top:0}
+tbody tr.grp-last td{border-bottom:0}
 /* 明细内容完整单行显示，行高统一；超宽表格由横向滚动查看 */
 .tbl-scroll th,.tbl-scroll td{white-space:nowrap;word-break:normal;overflow-wrap:normal}
 /* 手机端明细表列宽再压缩：padding/字号收紧（冻结列的固定 px 宽度由 inline style 控制，不受影响） */
@@ -846,7 +847,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207f',_verChecking=false;
+var APP_VER='20261207g',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
