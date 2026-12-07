@@ -856,7 +856,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207l',_verChecking=false;
+var APP_VER='20261207m',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1899,7 +1899,22 @@ function obPageHTML(r,rows,pi,pn,sub,total){
     +'</div></div>';
   return h;
 }
+/* 出库单按产品档案补齐空字段：单据生成后才补录的批准文号/规格/剂型/件装量自动带出，不覆盖已填值 */
+function obSyncProdFields(rows){
+  for(var i=0;i<rows.length;i++){
+    var row=rows[i];if(!row)continue;
+    var p=row.pid?findProd(row.pid):null;
+    if(!p&&row.name)p=db.products.filter(function(x){return x.name===row.name;})[0]||null;
+    if(!p)continue;
+    if(!row.pid)row.pid=p.id;
+    if(!String(row.approveNo||'').trim())row.approveNo=p.approveNo||'';
+    if(!String(row.spec||'').trim())row.spec=p.spec||'';
+    if(!String(row.dosage||'').trim())row.dosage=p.dosage||'';
+    if(!String(row.pack||'').trim())row.pack=p.perBox||prodPerBox(p)||'';
+  }
+}
 function obPagesHTML(r){
+  obSyncProdFields(r.rows||[]);
   var rows=(r.rows||[]).filter(function(x){return x&&x.name;});
   var total=obTotalOf(r);
   var pn=Math.max(1,Math.ceil(rows.length/OB_PPAGE));
@@ -2120,6 +2135,7 @@ function obLoad(id){
   for(var i=0;i<db.outbounds.length;i++)if(db.outbounds[i].id===id)r=db.outbounds[i];
   if(!r)return;
   OB=JSON.parse(JSON.stringify(r));
+  obSyncProdFields(OB.rows||[]);   /* 打开时按产品档案补齐生成后才补录的批准文号等 */
   if(!OB.staff)OB.staff={sale:OB_DEFAULT_STAFF.sale,ticket:OB_DEFAULT_STAFF.ticket,shipper:OB_DEFAULT_STAFF.shipper,check:OB_DEFAULT_STAFF.check};
   render();
 }
