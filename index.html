@@ -45,9 +45,9 @@ body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:var(--bg)
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:16px;overflow:hidden}
 .card .card-hd{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .card .card-hd .sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
-table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
-th{background:var(--accent-g1);text-align:left;vertical-align:middle;padding:6px 7px;border-bottom:1px solid var(--accent-g1);color:var(--accent-d);font-weight:600;white-space:normal}
-td{padding:6px 7px;border-bottom:1px solid var(--accent-soft);vertical-align:middle;text-align:left;white-space:normal;word-break:break-word}
+table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+th{background:var(--accent-g1);text-align:left;vertical-align:middle;padding:6px 7px;border-bottom:1px solid var(--accent-g1);color:var(--accent-d);font-weight:600;white-space:nowrap}
+td{padding:6px 7px;border-bottom:1px solid var(--accent-soft);vertical-align:middle;text-align:left;white-space:nowrap}
 .tbl-scroll th,.tbl-scroll td{box-sizing:border-box}
 .empty{text-align:center;color:var(--sub);padding:36px 0}
 .btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--txt);font-size:13px;cursor:pointer}
@@ -129,9 +129,8 @@ td.mg>.tag,td.mg>span.tag{display:inline-block;vertical-align:middle}
 td.mg input.chkbox{vertical-align:middle}
 tbody tr.grp-first td{border-top:1px solid var(--accent-g1)}
 tbody tr.grp-last td{border-bottom:1px solid var(--accent-g1)}
-/* 长内容完整换行显示，不截断；短字段（日期/金额/数量）保持单行 */
-.tbl-scroll td{white-space:normal;overflow-wrap:anywhere}
-.tbl-scroll td .mono{white-space:normal}
+/* 明细内容完整单行显示，行高统一；超宽表格由横向滚动查看 */
+.tbl-scroll th,.tbl-scroll td{white-space:nowrap;word-break:normal;overflow-wrap:normal}
 /* 手机端明细表列宽再压缩：padding/字号收紧（冻结列的固定 px 宽度由 inline style 控制，不受影响） */
 @media(max-width:560px){
   .tbl-scroll th,.tbl-scroll td{padding:4px 5px;font-size:12px}
@@ -171,12 +170,12 @@ tr:hover td{background:var(--accent-hv)}
 /* 明细列表隔行底色：全工作台统一口径——「单数序号纯白、双数序号着色」。
    单元格必须显式白底，否则会透出卡片顶部的模块色渐变 → 出现「深浅不一的橘色 / 序号1不是纯白」。
    同一订单/发货单共用一个序号 → 整单一块同色，相邻单交替（.grp-first/.grp-last 为块首尾分隔线） */
-tbody tr td{background:#fff}
+tbody tr td{background:#fff;height:38px;line-height:20px}
 tbody tr.z2 td{background:var(--accent-soft)}
 tbody tr.z2:hover td{background:var(--accent-hv)}
 tfoot td{background:#fff}
 /* 明细表横向滚动冻结左侧核心列：序号(left 0, 32px) → 各 stk 列按声明顺序依次冻结（left 由 JS 按 32px+前面冻结列宽累计），背景沿用行底色规则 */
-.tbl-scroll th.stk,.tbl-scroll td.stk{position:sticky;z-index:3;box-shadow:1px 0 0 var(--line);overflow:hidden;text-overflow:clip;white-space:normal;overflow-wrap:anywhere}
+.tbl-scroll th.stk,.tbl-scroll td.stk{position:sticky;z-index:3;box-shadow:1px 0 0 var(--line);overflow:hidden;text-overflow:clip;white-space:nowrap}
 .tbl-scroll td.stk{z-index:2}
 .tbl-scroll th.stk-seq,.tbl-scroll td.stk-seq{left:0;width:32px}
 .tbl-scroll th.stk-1,.tbl-scroll td.stk-1{left:32px}
@@ -847,7 +846,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207d',_verChecking=false;
+var APP_VER='20261207e',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1204,7 +1203,7 @@ function wrText(w){
 function wrCell(r){
   var w=findWr(r.no),t=wrText(w);
   if(!t)return '<span style="color:var(--sub)">—</span>';
-  return '<label style="display:inline-flex;align-items:flex-start;gap:5px;white-space:normal;cursor:pointer;margin:0">'
+  return '<label style="display:inline-flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;margin:0">'
     +'<input type="checkbox" class="chkbox"'+(w.done?' checked':'')+' onchange="toggleWrDone(\''+r.no+'\',this)">'
     +(w.done?'<span style="text-decoration:line-through;color:var(--sub)">'+esc(t)+'</span>':'<span>'+esc(t)+'</span>')+'</label>';
 }
@@ -1352,11 +1351,12 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp){
   h+='<th class="stk stk-seq" style="width:32px">序号</th>';
   /* 冻结列：列定义加 stk:true + w:固定宽度(px)，按声明顺序依次冻结（left=32px+前面冻结列宽累计）；
      无任何 stk 声明的模块保持旧行为：第一个内容列冻结 */
-  var stkL={},hasStk=false,stkAcc=32,firstStk=0;
+  var hasStk=false,firstStk=0;
   for(var i=0;i<cols.length;i++){
-    if(cols[i].stk){if(!hasStk){hasStk=true;firstStk=i;}stkL[i]=stkAcc;stkAcc+=(cols[i].w||80);}
+    if(cols[i].stk){if(!hasStk){hasStk=true;firstStk=i;}}
   }
-  function stkStyle(c){var w=cols[c].w||80;return ' style="width:'+w+'px;min-width:'+w+'px;max-width:'+w+'px;left:'+stkL[c]+'px"';}
+  /* 冻结列最小宽度仅作下限，实际宽度由表格内容决定；left 在插入 DOM 后自适应计算，避免内容被截或行高不齐 */
+  function stkStyle(c){var w=cols[c].w||80;return ' data-stk="'+c+'" style="min-width:'+w+'px"';}
   function stkCls(c){return hasStk?(cols[c].stk?' stk':''):(c===firstStk?' stk stk-1':'');}
   for(var i=0;i<cols.length;i++){
     var on=st[cols[i].key]?' on':'';
@@ -1403,6 +1403,28 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp){
   h+='</tr></tfoot></table></div></div>';
   return h;
 }
+/* 冻结列 left 按实际渲染宽度累计：内容完整单行显示时列宽由数据决定，固定 left 会错位/晃动 */
+var STK_RAF=0;
+function stkLayout(){
+  var list=document.querySelectorAll('.tbl-scroll');
+  for(var i=0;i<list.length;i++){
+    var t=list[i],ths=t.querySelectorAll('thead th[data-stk]'),lefts={},left=32;
+    for(var j=0;j<ths.length;j++){
+      var th=ths[j],idx=th.getAttribute('data-stk');
+      th.style.left=left+'px';lefts[idx]=left;
+      left+=th.getBoundingClientRect().width;
+    }
+    var cells=t.querySelectorAll('td[data-stk]');
+    for(var k=0;k<cells.length;k++){
+      var x=cells[k],v=lefts[x.getAttribute('data-stk')];
+      if(v!==undefined)x.style.left=v+'px';
+    }
+  }
+}
+function stkSync(){if(STK_RAF)return;STK_RAF=requestAnimationFrame(function(){STK_RAF=0;stkLayout();});}
+if(typeof MutationObserver!=='undefined')new MutationObserver(stkSync).observe(document.body,{childList:true,subtree:true});
+window.addEventListener('resize',stkSync);
+stkSync();
 /* 横向滚动条固定在工作台底部：竖向滑到任何位置都可见，自动跟随当前可见的宽表 */
 var HBAR_T=null,HBAR_LOCK=false,HBAR_RAF=0;
 function hbarLayout(sc){
