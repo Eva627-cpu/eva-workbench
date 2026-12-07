@@ -177,7 +177,7 @@ tfoot td{background:#fff}
 /* 明细表横向滚动冻结左侧核心列：序号(left 0, 32px) → 各 stk 列按声明顺序依次冻结（left 由 JS 按 32px+前面冻结列宽累计），背景沿用行底色规则 */
 .tbl-scroll th.stk,.tbl-scroll td.stk{position:sticky;z-index:3;box-shadow:1px 0 0 var(--line);overflow:hidden;text-overflow:clip;white-space:nowrap}
 .tbl-scroll td.stk{z-index:2}
-.tbl-scroll th.stk-seq,.tbl-scroll td.stk-seq{left:0;width:32px}
+.tbl-scroll th.stk-seq,.tbl-scroll td.stk-seq{left:0;min-width:32px}
 .tbl-scroll th.stk-1,.tbl-scroll td.stk-1{left:32px}
 input.chkbox{appearance:none;-webkit-appearance:none;width:19px;height:19px;margin:0;padding:0;border:1.5px solid #c7c7cc;border-radius:5px;background:#fff;cursor:pointer;vertical-align:middle;position:relative;transition:background .15s,border-color .15s}
 input.chkbox:checked{background:var(--accent-b);border-color:var(--accent-b)}
@@ -846,7 +846,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207e',_verChecking=false;
+var APP_VER='20261207f',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1347,7 +1347,7 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp){
       gsame.push(flags);
     }
   }
-  var h='<div class="tbl-wrap"><div class="tbl-scroll"><table><thead><tr>';
+  var h='<div class="tbl-wrap"><div class="tbl-scroll"><table><colgroup data-autocol></colgroup><thead><tr>';
   h+='<th class="stk stk-seq" style="width:32px">序号</th>';
   /* 冻结列：列定义加 stk:true + w:固定宽度(px)，按声明顺序依次冻结（left=32px+前面冻结列宽累计）；
      无任何 stk 声明的模块保持旧行为：第一个内容列冻结 */
@@ -1403,27 +1403,55 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp){
   h+='</tr></tfoot></table></div></div>';
   return h;
 }
-/* 冻结列 left 按实际渲染宽度累计：内容完整单行显示时列宽由数据决定，固定 left 会错位/晃动 */
+/* 列宽一次性锁定 + 冻结列 left 自适应：
+   先以 auto/max-content 测出各列最小完整宽度，再切 fixed 与 colgroup，避免滚动条出现/内容变化导致列宽漂移（晃动根源） */
 var STK_RAF=0;
 function stkLayout(){
   var list=document.querySelectorAll('.tbl-scroll');
   for(var i=0;i<list.length;i++){
-    var t=list[i],ths=t.querySelectorAll('thead th[data-stk]'),lefts={},left=32;
-    for(var j=0;j<ths.length;j++){
-      var th=ths[j],idx=th.getAttribute('data-stk');
+    var t=list[i],table=t.querySelector('table'),cg=table&&table.querySelector('colgroup[data-autocol]');
+    if(!cg||table.getAttribute('data-laid')==='1')continue;
+    /* 测量阶段：去掉旧 col 约束，按内容取最小完整宽度 */
+    cg.innerHTML='';
+    table.style.tableLayout='auto';
+    table.style.width='max-content';
+    var allTh=table.querySelectorAll('thead th'),widths=[],total=0;
+    for(var w=0;w<allTh.length;w++){
+      var px=Math.ceil(allTh[w].getBoundingClientRect().width);
+      if(w===0){var sq=t.querySelector('td.stk-seq');px=Math.max(32,Math.ceil((sq?sq.scrollWidth:22)+14));}
+      else if(px<40)px=40;
+      widths.push(px);total+=px;
+    }
+    var colsHtml='';
+    for(var x=0;x<widths.length;x++)colsHtml+='<col style="width:'+widths[x]+'px">';
+    cg.innerHTML=colsHtml;
+    table.style.tableLayout='fixed';
+    table.style.width=total+'px';
+    table.style.minWidth='0';
+    table.setAttribute('data-laid','1');
+    /* 冻结列 left 按锁定后的列宽累计；表头与 td 用同一数组 */
+    var lefts={},left=widths[0];
+    for(var j=0;j<widths.length-1;j++){
+      if(j===0)continue;
+      var th=allTh[j],idx=th.getAttribute('data-stk');
+      if(idx===null)continue;
       th.style.left=left+'px';lefts[idx]=left;
-      left+=th.getBoundingClientRect().width;
+      left+=widths[j];
     }
     var cells=t.querySelectorAll('td[data-stk]');
     for(var k=0;k<cells.length;k++){
-      var x=cells[k],v=lefts[x.getAttribute('data-stk')];
-      if(v!==undefined)x.style.left=v+'px';
+      var td=cells[k],v=lefts[td.getAttribute('data-stk')];
+      if(v!==undefined)td.style.left=v+'px';
     }
   }
 }
 function stkSync(){if(STK_RAF)return;STK_RAF=requestAnimationFrame(function(){STK_RAF=0;stkLayout();});}
 if(typeof MutationObserver!=='undefined')new MutationObserver(stkSync).observe(document.body,{childList:true,subtree:true});
-window.addEventListener('resize',stkSync);
+window.addEventListener('resize',function(){
+  var laid=document.querySelectorAll('table[data-laid]');
+  for(var i=0;i<laid.length;i++)laid[i].removeAttribute('data-laid');
+  stkSync();
+});
 stkSync();
 /* 横向滚动条固定在工作台底部：竖向滑到任何位置都可见，自动跟随当前可见的宽表 */
 var HBAR_T=null,HBAR_LOCK=false,HBAR_RAF=0;
