@@ -896,7 +896,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207t',_verChecking=false;
+var APP_VER='20261207u',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1596,13 +1596,22 @@ function splitHBarLayout(){
     if(t===bar){var v=hbarToTbl(bar,rt);if(Math.abs(rt.scrollLeft-v)>1)rt.scrollLeft=v;}
     else if(t===rt){var v2=tblToHbar(bar,rt);if(Math.abs(bar.scrollLeft-v2)>2)bar.scrollLeft=v2;}
   },true);
-  /* 触控板横向轻扫：右表横向滚动条隐藏后原生手势失效，这里把 deltaX 转发给右表 */
+  /* 横向滚轮/触控板轻扫：左（冻结区）与右表横向滚动条都隐藏，deltaX 统一转发给右表；
+     Shift+滚轮（deltaY）同样按横向处理；手机端左表保留原生横向滑动，不拦截 */
   document.addEventListener('wheel',function(e){
     var t=e.target;
-    if(!t||!t.closest||Math.abs(e.deltaX)<2)return;
-    var rt=t.closest('.split-right');if(!rt)return;
-    var sc=rt.querySelector('.tbl-scroll');if(!sc)return;
-    e.preventDefault();sc.scrollLeft+=e.deltaX;
+    if(!t||!t.closest)return;
+    var side=t.closest('.split-left')||t.closest('.split-right');
+    if(!side)return;
+    var dx=e.deltaX;
+    if(!dx&&e.shiftKey&&Math.abs(e.deltaY)>2)dx=e.deltaY;
+    if(Math.abs(dx)<2)return;
+    if(side.classList.contains('split-left')&&window.innerWidth<=560)return;
+    /* 冻结区本身不横向滚动：把滚动量转发给右表 */
+    var sc=side.classList.contains('split-right')?side.querySelector('.tbl-scroll'):null;
+    if(!sc){var wrap=t.closest('.split-wrap');if(wrap)sc=wrap.querySelector('.split-right .tbl-scroll');}
+    if(!sc)return;
+    e.preventDefault();sc.scrollLeft+=dx;
   },{passive:false});
 })();
 function stkSync(){if(STK_RAF)return;STK_RAF=requestAnimationFrame(function(){STK_RAF=0;fitTblH();stkLayout();splitHBarLayout();});}
