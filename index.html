@@ -840,7 +840,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207a',_verChecking=false;
+var APP_VER='20261207b',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2577,9 +2577,9 @@ function prodOverviewHTML(){
     o.ysold=tot;o.wcat=ck;o.widx=click;
   }
   list.sort(function(a,b){
-    var c2=pyCmp(a.name,b.name);if(c2)return c2;
-    c2=natCmp(a.spec,b.spec);if(c2)return c2;
-    return prodCatIdx(a.cat)-prodCatIdx(b.cat);
+    var c2=prodCatIdx(a.cat)-prodCatIdx(b.cat);if(c2)return c2;
+    c2=pyCmp(a.name,b.name);if(c2)return c2;
+    return natCmp(a.spec,b.spec);
   });
   var opt=yc.years.map(function(yy){return '<option'+(yy===y?' selected':'')+'>'+yy+'</option>';}).join('');
   var h='<div class="dyn-tool"><label>年份</label><select onchange="prodYearSel(this)">'+opt+'</select><span class="sub2">'+y+' 年合计 <b>'+fmtN(grand)+'</b> 件</span></div>';
@@ -2952,14 +2952,6 @@ function setPayTarget(){
   v=parseFloat(v);
   if(!(v>0)){alert('目标金额需大于 0');return;}
   db.payTarget=v;db.payTargetT=Date.now();save();render();
-}
-/* 工作记录提醒标记：今天的、已过期的都醒目提示 */
-function logPlanTag(l){
-  if(!l||!l.planDate)return '';
-  var td=today();
-  if(l.planDate===td)return '<span class="tag warn">今天</span>';
-  if(l.planDate<td)return '<span class="tag warn">已过期</span>';
-  return '<span class="tag c2">'+esc(l.planDate)+'</span>';
 }
 /* 手动今日待办（打卡）在今日时间轴卡；业务待办已按日期融入本周工作日程的周历行（weekTodoItems） */
 function manualTodoHTML(){
@@ -3463,12 +3455,15 @@ function renderCust(c){
   });
 }
 function custSort(a,b){
-  var c1=CAT_ORDER[a.cat]!==undefined?CAT_ORDER[a.cat]:9,c2=CAT_ORDER[b.cat]!==undefined?CAT_ORDER[b.cat]:9;
+  var c1=custCatIdx(a.cat),c2=custCatIdx(b.cat);
   if(c1!==c2)return c1-c2;
-  var g1=a.agent||'\uffff',g2=b.agent||'\uffff'; // 空代理商排在该类别末尾
-  if(g1!==g2)return g1.localeCompare(g2,'zh-Hans-CN');
+  /* 空代理商/空客户名排在该类别末尾 */
+  var g1=a.agent||'',g2=b.agent||'';
+  if(!g1&&g2)return 1;if(!g2&&g1)return -1;
+  var g=pyCmp(g1,g2);if(g)return g;
   var n1=a.company||'',n2=b.company||'';
-  return n1.localeCompare(n2,'zh-Hans-CN');
+  if(!n1&&n2)return 1;if(!n2&&n1)return -1;
+  return pyCmp(n1,n2);
 }
 function getCustRows(){
   var rows=db.customers.slice();
@@ -3656,19 +3651,16 @@ function renderStock(c){
     document.getElementById('stockSearch').oninput=debounce(drawStock);
   });
 }
-/* 库存排序：产品分类（自销→OEM）→ 产品名称（拼音首字母）→ 规格（数字小→大）→ 批号（数字小→大）
-   OEM 段额外先按 代理商 → 客户名称（未关联代理商的排该段最后） */
+/* 库存排序：产品分类（自销→OEM）→ 客户分类（省总→大包商→零散）→ 代理商首字母 → 产品名称首字母 → 规格（数字小→大）→ 批号（数字小→大）
+   未关联代理商/客户分类的排该段最后 */
 function stockSort(rows){
   return rows.slice().sort(function(a,b){
     var pa=findProd(a.pid)||{},pb=findProd(b.pid)||{};
     var c=prodCatIdx(pa.cat)-prodCatIdx(pb.cat);if(c)return c;
-    if(pa.cat==='OEM'){
-      var aa=String(pa.agent||'').trim(),ab=String(pb.agent||'').trim();
-      if(!aa&&ab)return 1;
-      if(!ab&&aa)return -1;
-      c=pyCmp(aa,ab);if(c)return c;
-      c=pyCmp(pa.custName,pb.custName);if(c)return c;
-    }
+    c=custCatIdx(pa.custCat)-custCatIdx(pb.custCat);if(c)return c;
+    var aa=String(pa.agent||'').trim(),ab=String(pb.agent||'').trim();
+    if(!aa&&ab)return 1;if(!ab&&aa)return -1;
+    c=pyCmp(aa,ab);if(c)return c;
     c=pyCmp(pa.name,pb.name);if(c)return c;
     c=natCmp(pa.spec,pb.spec);if(c)return c;
     return natCmp(a.batchNo,b.batchNo);
@@ -4270,7 +4262,7 @@ function orderProdsFor(it){
       if(m.length){res.list=m;res.filtered=true;}else{res.fallback=true;}
     }
   }
-  res.list=res.list.slice().sort(function(a,b){return pyCmp((a.name||'')+(a.spec||''),(b.name||'')+(b.spec||''));});
+  res.list=res.list.slice().sort(function(a,b){var c=pyCmp(a.name||'',b.name||'');if(c)return c;return natCmp(a.spec||'',b.spec||'');});
   return res;
 }
 function orderProdOptsHTML(it,src){
@@ -5718,7 +5710,7 @@ function payProdsFor(it){
       if(m.length){res.list=m;res.filtered=true;}else{res.fallback=true;}
     }
   }
-  res.list=res.list.slice().sort(function(a,b){return pyCmp((a.name||'')+(a.spec||''),(b.name||'')+(b.spec||''));});
+  res.list=res.list.slice().sort(function(a,b){var c=pyCmp(a.name||'',b.name||'');if(c)return c;return natCmp(a.spec||'',b.spec||'');});
   return res;
 }
 function payProdLabel(p){return esc(p.name+(p.spec?('　'+p.spec):''));}
@@ -7448,14 +7440,14 @@ function prodColsS(){
     {key:'contractEnd',label:'合同到期',fmt:function(r){return prodExpCell(r);}}
   ];
 }
-/* 产品档案统一排序（列表与导出同源）：产品名称拼音首字母 → 规格数字小到大 → 分类 → 代理商拼音 */
+/* 产品档案统一排序（列表与导出同源）：产品分类（自销→OEM）→ 客户分类（省总→大包商→零散）→ 代理商首字母 → 产品名称首字母 → 规格数字小到大 */
 function prodArchiveSort(rows){
-  /* 按产品名称拼音首字母排序（同名称内规格数字小到大）；分类/代理商只作同规格时的兜底，不再先分组 */
   return rows.slice().sort(function(a,b){
-    var c=pyCmp(a.name||'',b.name||'');if(c)return c;
-    c=natCmp(a.spec||'',b.spec||'');if(c)return c;
-    c=prodCatIdx(a.cat)-prodCatIdx(b.cat);if(c)return c;
-    return pyCmp(a.agent||'',b.agent||'');
+    var c=prodCatIdx(a.cat)-prodCatIdx(b.cat);if(c)return c;
+    c=custCatIdx(a.custCat)-custCatIdx(b.custCat);if(c)return c;
+    c=pyCmp(a.agent||'',b.agent||'');if(c)return c;
+    c=pyCmp(a.name||'',b.name||'');if(c)return c;
+    return natCmp(a.spec||'',b.spec||'');
   });
 }
 function drawProd(){
