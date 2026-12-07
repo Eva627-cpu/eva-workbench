@@ -896,7 +896,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207s',_verChecking=false;
+var APP_VER='20261207t',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -7687,11 +7687,9 @@ function prodColsS(cat){
     {key:'docMaterial',label:'产品资料',fmt:function(r){return prodDocCell(r,'material');}},
     {key:'contractEnd',label:'合同到期',fmt:function(r){return prodExpCell(r);}}
   ];
-  /* 自销列表：客户分类/代理商/客户名称/销售合同/合同到期列删除；OEM 列表保留全部（含挂网价格） */
-  if(cat==='自销'){
-    var drop={custCat:1,agent:1,custName:1,docContract:1,contractEnd:1};
-    cols=cols.filter(function(c){return !drop[c.key];});
-  }
+  /* 自销：删客户分类/代理商/客户名称/销售合同/合同到期；OEM：额外删挂网价格（仅此列表列，档案字段保留） */
+  var drop=cat==='自销'?{custCat:1,agent:1,custName:1,docContract:1,contractEnd:1}:{netPrice:1};
+  cols=cols.filter(function(c){return !drop[c.key];});
   return cols;
 }
 /* 产品档案统一排序（列表与导出同源）：产品分类（自销→OEM）→ 客户分类（省总→大包商→零散）→ 代理商首字母 → 产品名称首字母 → 规格数字小到大 */
