@@ -46,8 +46,8 @@ body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:var(--bg)
 .card .card-hd{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .card .card-hd .sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
 table{width:100%;border-collapse:collapse;font-size:13px}
-th{background:var(--accent-g1);text-align:left;vertical-align:middle;padding:9px 10px;border-bottom:1px solid var(--accent-g1);color:var(--accent-d);font-weight:600;white-space:nowrap}
-td{padding:9px 10px;border-bottom:1px solid var(--accent-soft);vertical-align:middle;text-align:left}
+th{background:var(--accent-g1);text-align:left;vertical-align:middle;padding:6px 7px;border-bottom:1px solid var(--accent-g1);color:var(--accent-d);font-weight:600;white-space:nowrap}
+td{padding:6px 7px;border-bottom:1px solid var(--accent-soft);vertical-align:middle;text-align:left}
 .empty{text-align:center;color:var(--sub);padding:36px 0}
 .btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--txt);font-size:13px;cursor:pointer}
 .btn.dgr{color:var(--red)}
@@ -129,6 +129,10 @@ td.mg input.chkbox{vertical-align:middle}
 tbody tr.grp-first td{border-top:1px solid var(--accent-g1)}
 tbody tr.grp-last td{border-bottom:1px solid var(--accent-g1)}
 @media(min-width:901px){.tbl-scroll td{white-space:nowrap}}
+/* 手机端明细表列宽再压缩：padding/字号收紧（冻结列的固定 px 宽度由 inline style 控制，不受影响） */
+@media(max-width:560px){
+  .tbl-scroll th,.tbl-scroll td{padding:4px 5px;font-size:12px}
+}
 /* ================= 苹果风增强：马卡龙渐变 / 毛玻璃 / 圆角 / 移动端 ================= */
 html,body{max-width:100%;overflow-x:hidden}
 body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","SF Pro Text","PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#fdf2e3 0%,#faf3ec 46%,#f6efe5 100%);background-attachment:fixed;-webkit-font-smoothing:antialiased}
@@ -168,11 +172,11 @@ tbody tr td{background:#fff}
 tbody tr.z2 td{background:var(--accent-soft)}
 tbody tr.z2:hover td{background:var(--accent-hv)}
 tfoot td{background:#fff}
-/* 明细表横向滚动冻结左侧核心列：序号(left 0) → 第一个内容列(left 44)，背景沿用行底色规则 */
-.tbl-scroll th.stk,.tbl-scroll td.stk{position:sticky;z-index:3;box-shadow:1px 0 0 var(--line)}
+/* 明细表横向滚动冻结左侧核心列：序号(left 0, 32px) → 各 stk 列按声明顺序依次冻结（left 由 JS 按 32px+前面冻结列宽累计），背景沿用行底色规则 */
+.tbl-scroll th.stk,.tbl-scroll td.stk{position:sticky;z-index:3;box-shadow:1px 0 0 var(--line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tbl-scroll td.stk{z-index:2}
-.tbl-scroll th.stk-seq,.tbl-scroll td.stk-seq{left:0;width:44px}
-.tbl-scroll th.stk-1,.tbl-scroll td.stk-1{left:44px}
+.tbl-scroll th.stk-seq,.tbl-scroll td.stk-seq{left:0;width:32px}
+.tbl-scroll th.stk-1,.tbl-scroll td.stk-1{left:32px}
 input.chkbox{appearance:none;-webkit-appearance:none;width:19px;height:19px;margin:0;padding:0;border:1.5px solid #c7c7cc;border-radius:5px;background:#fff;cursor:pointer;vertical-align:middle;position:relative;transition:background .15s,border-color .15s}
 input.chkbox:checked{background:var(--accent-b);border-color:var(--accent-b)}
 input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:700;line-height:19px;position:absolute;left:0;top:0;right:0;bottom:0;text-align:center}
@@ -840,7 +844,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207b',_verChecking=false;
+var APP_VER='20261207c',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1342,11 +1346,18 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp){
     }
   }
   var h='<div class="tbl-wrap"><div class="tbl-scroll"><table><thead><tr>';
-  h+='<th class="stk stk-seq" style="width:44px">序号</th>';
-  var stk1=0;   /* 第一个内容列（横向滚动时与序号一起冻结） */
+  h+='<th class="stk stk-seq" style="width:32px">序号</th>';
+  /* 冻结列：列定义加 stk:true + w:固定宽度(px)，按声明顺序依次冻结（left=32px+前面冻结列宽累计）；
+     无任何 stk 声明的模块保持旧行为：第一个内容列冻结 */
+  var stkL={},hasStk=false,stkAcc=32,firstStk=0;
+  for(var i=0;i<cols.length;i++){
+    if(cols[i].stk){if(!hasStk){hasStk=true;firstStk=i;}stkL[i]=stkAcc;stkAcc+=(cols[i].w||80);}
+  }
+  function stkStyle(c){var w=cols[c].w||80;return ' style="width:'+w+'px;min-width:'+w+'px;max-width:'+w+'px;left:'+stkL[c]+'px"';}
+  function stkCls(c){return hasStk?(cols[c].stk?' stk':''):(c===firstStk?' stk stk-1':'');}
   for(var i=0;i<cols.length;i++){
     var on=st[cols[i].key]?' on':'';
-    h+='<th'+(i===stk1?' class="stk stk-1"':'')+'>'+cols[i].label+' <span class="flt'+on+'" onclick="openColFilter(\''+mod+'\',\''+cols[i].key+'\',this)" title="筛选">▾</span></th>';
+    h+='<th'+(hasStk&&cols[i].stk?' class="stk"'+stkStyle(i):(i===firstStk&&!hasStk?' class="stk stk-1"':''))+'>'+cols[i].label+' <span class="flt'+on+'" onclick="openColFilter(\''+mod+'\',\''+cols[i].key+'\',this)" title="筛选">▾</span></th>';
   }
   if(actionsFn)h+='<th style="width:130px">操作</th>';
   h+='</tr></thead><tbody>';
@@ -1364,12 +1375,11 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp){
     if(grouped&&first)h+='<td class="mg stk stk-seq" rowspan="'+gcnt[gg]+'">'+rn+'</td>';
     else if(!grouped)h+='<td class="stk stk-seq">'+rn+'</td>';
     for(var c=0;c<cols.length;c++){
-      var cc=cols[c];
-      var stkc=(c===stk1)?' stk stk-1':'';
+      var cc=cols[c],sc=stkCls(c),sty=(hasStk&&cc.stk)?stkStyle(c):'';
       if(grouped&&gsame[gg][c]){
-        if(first)h+='<td class="mg'+stkc+'" rowspan="'+gcnt[gg]+'">'+ccell(r,c)+'</td>';
+        if(first)h+='<td'+(sc?' class="mg'+sc+'"'+sty:'')+' rowspan="'+gcnt[gg]+'">'+ccell(r,c)+'</td>';
       }else{
-        h+='<td'+(stkc?' class="'+stkc+'"':'')+'>'+ccell(r,c)+'</td>';
+        h+='<td'+(sc?' class="'+sc.slice(1)+'"'+sty:'')+'>'+ccell(r,c)+'</td>';
       }
     }
     if(actionsFn)h+='<td class="act">'+actionsFn(rows[r])+'</td>';
@@ -1379,10 +1389,10 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp){
   h+='<td class="stk stk-seq"><b>合计</b></td>';
   var fcol=0;
   for(var c2=0;c2<cols.length;c2++){
-    var cf=cols[c2];
-    if(cf.sum===true)h+='<td'+(fcol===0?' class="stk stk-1"':'')+'><b>'+fmtN(sumCol(rows,cf.key))+'</b></td>';
-    else if(cf.sumFn)h+='<td'+(fcol===0?' class="stk stk-1"':'')+'><b>'+cf.sumFn(rows)+'</b></td>';
-    else if(!fcol)h+='<td class="stk stk-1">共 '+rows.length+' 条</td>';
+    var cf=cols[c2],tf=(hasStk&&cf.stk)?(' class="stk"'+stkStyle(c2)):(fcol===firstStk&&!hasStk?' class="stk stk-1"':'');
+    if(cf.sum===true)h+='<td'+tf+'><b>'+fmtN(sumCol(rows,cf.key))+'</b></td>';
+    else if(cf.sumFn)h+='<td'+tf+'><b>'+cf.sumFn(rows)+'</b></td>';
+    else if(fcol===firstStk)h+='<td'+tf+'>共 '+rows.length+' 条</td>';
     else h+='<td></td>';
     fcol++;
   }
@@ -3474,9 +3484,9 @@ function getCustRows(){
 }
 function custColsS(){
   return [
-    {key:'cat',label:'客户分类',fmt:function(r){return custCatTag(r.cat);}},
-    {key:'agent',label:'代理商'},
-    {key:'company',label:'客户名称'},
+    {key:'cat',label:'客户分类',stk:true,w:52,fmt:function(r){return custCatTag(r.cat);}},
+    {key:'agent',label:'代理商',stk:true,w:72},
+    {key:'company',label:'客户名称',stk:true,w:110},
     {key:'contact',label:'收货人'},
     {key:'phone',label:'联系电话'},
     {key:'addr',label:'收货地址'},
@@ -3683,9 +3693,9 @@ function stockQtyText(b){
 }
 function stockColsS(){
   return [
-    {key:'cat',label:'产品分类',fmt:function(r){var p=findProd(r.pid)||{};return p.cat?prodCatTag(p.cat):'—';}},
-    {key:'name',label:'产品名称',fmt:function(r){var p=findProd(r.pid)||{};return esc(p.name||'—');}},
-    {key:'spec',label:'规格',fmt:function(r){var p=findProd(r.pid)||{};return esc(p.spec||'—');}},
+    {key:'cat',label:'产品分类',stk:true,w:44,fmt:function(r){var p=findProd(r.pid)||{};return p.cat?prodCatTag(p.cat):'—';}},
+    {key:'name',label:'产品名称',stk:true,w:96,fmt:function(r){var p=findProd(r.pid)||{};return esc(p.name||'—');}},
+    {key:'spec',label:'规格',stk:true,w:74,fmt:function(r){var p=findProd(r.pid)||{};return esc(p.spec||'—');}},
     {key:'batchNo',label:'批号',fmt:function(r){return esc(r.batchNo||'—');}},
     {key:'qty',label:'数量',fmt:function(r){return stockQtyText(r);},
       sumFn:function(rs){var t=0;rs.forEach(function(r){var p=findProd(r.pid);var per=p?prodPerBox(p):(Number(r.perBox)||1);t+=(Number(r.boxes)||0)*per+(Number(r.units)||0);});return t+' 盒';}},
@@ -4011,11 +4021,11 @@ function filterOrder(){
 }
 function orderCols(){
   return [
+    {key:'shipDate',label:'发货日期',stk:true,w:92},
+    {key:'custName',label:'客户名称',stk:true,w:104},
     {key:'no',label:'订单编号',fmt:function(r){return '<span class="mono">'+esc(r.no)+'</span>';}},
     {key:'cat',label:'客户分类',fmt:function(r){var c=r.cat||((findCust(r.agentId)||{}).cat)||'';return c?custCatTag(c):'—';}},
     {key:'agentName',label:'代理商'},
-    {key:'custName',label:'客户名称（下游）'},
-    {key:'shipDate',label:'发货日期'},
     {key:'prodLabel',label:'产品名称 / 规格',fmt:function(r){return esc(r.prodLabel||'')+(r.gift?' <span class="tag c3">赠品</span>':'');}},
     {key:'batchNo',label:'批号',fmt:function(r){return esc(r.batchNo||'—');}},
     {key:'qty',label:'数量',fmt:function(r){var b=Number(r.qtyBoxes)||0,u=Number(r.qtyUnits)||0;return b>0?(u>0?(b+'件'+u+'盒'):(b+'件')):(u+'盒');}},
@@ -5371,13 +5381,13 @@ function sumByPay(rs,key){
 }
 function payCols(){
   return [
-    {key:'ym',label:'回款年/月'},
-    {key:'shipNo',label:'发货单号',fmt:function(r){return r.shipNo?'<span class="mono">'+esc(r.shipNo)+'</span>':'—';}},
-    {key:'payDate',label:'回款日期'},
-    {key:'cat',label:'客户分类',fmt:function(r){return r.cat?custCatTag(r.cat):'—';}},
-    {key:'agentName',label:'代理商'},
-    {key:'custName',label:'客户名称'},
-    {key:'amount',label:'回款金额',fmt:function(r){return fmtM(r.amount)+' 元'+(payAllRefund(r)?' <span class="tag c2">全返款</span>':'');},sumFn:function(rs){return fmtM(sumByPay(rs,'amount'));}},
+    {key:'ym',label:'回款年/月',stk:true,w:48},
+    {key:'shipNo',label:'发货单号',stk:true,w:76,fmt:function(r){return r.shipNo?'<span class="mono">'+esc(r.shipNo)+'</span>':'—';}},
+    {key:'payDate',label:'回款日期',stk:true,w:68},
+    {key:'cat',label:'客户分类',stk:true,w:42,fmt:function(r){return r.cat?custCatTag(r.cat):'—';}},
+    {key:'agentName',label:'代理商',stk:true,w:58},
+    {key:'custName',label:'客户名称',stk:true,w:88},
+    {key:'amount',label:'回款金额',stk:true,w:70,fmt:function(r){return fmtM(r.amount)+' 元'+(payAllRefund(r)?' <span class="tag c2">全返款</span>':'');},sumFn:function(rs){return fmtM(sumByPay(rs,'amount'));}},
     {key:'name',label:'产品名称',fmt:function(r){return r.name?(esc(r.name)+(r.gift?' <span class="tag c3">赠品</span>':'')):'—';}},
     {key:'spec',label:'规格',fmt:function(r){return esc(r.spec||'—');}},
     {key:'qty',label:'数量',fmt:function(r){return Number(r.qty)>0?fmtN(r.qty)+' 盒':'—';}},
@@ -7423,9 +7433,9 @@ function filterProd(){
 }
 function prodColsS(){
   return [
-    {key:'cat',label:'产品分类',fmt:function(r){return prodCatTag(r.cat);}},
-    {key:'name',label:'产品名称'},
-    {key:'spec',label:'规格'},
+    {key:'cat',label:'产品分类',stk:true,w:44,fmt:function(r){return prodCatTag(r.cat);}},
+    {key:'name',label:'产品名称',stk:true,w:96},
+    {key:'spec',label:'规格',stk:true,w:74},
     {key:'approveNo',label:'批准文号',fmt:function(r){return esc(r.approveNo||'—');}},
     {key:'custCat',label:'客户分类',fmt:function(r){return r.custCat?custCatTag(r.custCat):'—';}},
     {key:'agent',label:'代理商',fmt:function(r){return esc(r.agent||'—');}},
