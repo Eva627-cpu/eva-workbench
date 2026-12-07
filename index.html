@@ -49,6 +49,13 @@ table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0
 th{background:var(--accent-g1);text-align:left;vertical-align:middle;padding:6px 7px;border-bottom:1px solid var(--accent-g1);color:var(--accent-d);font-weight:600;white-space:nowrap}
 td{padding:6px 7px;border-bottom:1px solid var(--accent-soft);vertical-align:middle;text-align:left;white-space:nowrap}
 .tbl-scroll th,.tbl-scroll td{box-sizing:border-box}
+/* 左右分表：左侧不滚动、右侧独占横向滚动；两表行高同源，保证逐行对齐 */
+.split-tbl{display:flex;align-items:flex-start;max-width:100%;min-width:0}
+.split-left{flex:0 0 auto;max-width:none;overflow:hidden;border-right:1px solid var(--line)}
+.split-left .tbl-scroll{overflow:hidden}
+.split-right{flex:1 1 auto;min-width:0;overflow:hidden}
+.split-right .stk-seq{display:none}
+.split-tbl table{min-width:0}
 .empty{text-align:center;color:var(--sub);padding:36px 0}
 .btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--txt);font-size:13px;cursor:pointer}
 .btn.dgr{color:var(--red)}
@@ -117,7 +124,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .tbl-scroll::-webkit-scrollbar-thumb{background:#c7c7cc;border-radius:8px}
 .tbl-scroll::-webkit-scrollbar-track{background:transparent}
 /* 横向滚动条：固定在整个工作台底部，竖向滑到任何位置都能看到；自动跟随当前可见的宽表 */
-#hbar{position:fixed;left:0;right:0;bottom:0;height:16px;overflow-x:auto;overflow-y:hidden;display:none;z-index:70;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--accent-g1);padding:2px 0}
+#hbar{position:fixed;left:0;right:0;bottom:0;height:16px;overflow-x:auto;overflow-y:hidden;display:none;z-index:70;background:#fff;border-top:1px solid var(--accent-g1);padding:2px 0}
 #hbar>div{height:1px}
 #hbar::-webkit-scrollbar{height:11px}
 #hbar::-webkit-scrollbar-thumb{background:#aeaeb4;border-radius:8px}
@@ -135,6 +142,9 @@ tbody tr.grp-last td{border-bottom:0}
 /* 手机端明细表列宽再压缩：padding/字号收紧（冻结列的固定 px 宽度由 inline style 控制，不受影响） */
 @media(max-width:560px){
   .tbl-scroll th,.tbl-scroll td{padding:4px 5px;font-size:12px}
+  /* 手机一屏放不下六列固定区：左侧独立可横滑，不裁切内容、不撑破页面 */
+  .split-left{max-width:100vw}
+  .split-left .tbl-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 }
 /* ================= 苹果风增强：马卡龙渐变 / 毛玻璃 / 圆角 / 移动端 ================= */
 html,body{max-width:100%;overflow-x:hidden}
@@ -176,7 +186,7 @@ tbody tr.z2 td{background:var(--accent-soft)}
 tbody tr.z2:hover td{background:var(--accent-hv)}
 tfoot td{background:#fff}
 /* 明细表横向滚动冻结左侧核心列：序号(left 0, 32px) → 各 stk 列按声明顺序依次冻结（left 由 JS 按 32px+前面冻结列宽累计），背景沿用行底色规则 */
-.tbl-scroll th.stk,.tbl-scroll td.stk{position:sticky;z-index:3;box-shadow:1px 0 0 var(--line);overflow:hidden;text-overflow:clip;white-space:nowrap}
+.tbl-scroll th.stk,.tbl-scroll td.stk{position:sticky;z-index:3;border-right:1px solid var(--line);overflow:hidden;text-overflow:clip;white-space:nowrap}
 .tbl-scroll td.stk{z-index:2}
 .tbl-scroll th.stk-seq,.tbl-scroll td.stk-seq{left:0;min-width:32px}
 .tbl-scroll th.stk-1,.tbl-scroll td.stk-1{left:32px}
@@ -847,7 +857,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207g',_verChecking=false;
+var APP_VER='20261207i',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1321,7 +1331,7 @@ function cellHTML(col,row){return col.fmt?col.fmt(row):esc(row[col.key]==null?''
 /* 智能表格：第一列自动序号；每列 ▾ 筛选；末行合计（列配 sum:true 或 sumFn）
    grp 分组（同订单/同发货单/同代理商+客户）：同一单共用「一个序号」+「一个单号」，
    组内取值完全相同的列合并为一个单元格（rowspan），不再插分组表头行 */
-function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp){
+function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick){
   colFilterData[mod]={cols:cols,rows:rows||[],redraw:redraw||null};
   rows=smartFiltered(mod,cols,(rows||[]).slice());
   var st=colFilterState[mod]||{};
@@ -1349,10 +1359,10 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp){
     }
   }
   var h='<div class="tbl-wrap"><div class="tbl-scroll"><table><colgroup data-autocol></colgroup><thead><tr>';
-  h+='<th class="stk stk-seq" style="width:32px">序号</th>';
+  h+='<th'+(noStick?'':' class="stk stk-seq"')+' style="width:32px">序号</th>';
   /* 冻结列：列定义加 stk:true + w:固定宽度(px)，按声明顺序依次冻结（left=32px+前面冻结列宽累计）；
      无任何 stk 声明的模块保持旧行为：第一个内容列冻结 */
-  var hasStk=false,firstStk=0;
+  var hasStk=false,firstStk=noStick?-1:0;
   for(var i=0;i<cols.length;i++){
     if(cols[i].stk){if(!hasStk){hasStk=true;firstStk=i;}}
   }
@@ -1376,8 +1386,8 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp){
     var cls=(zebra?'z2 ':'')+(grouped?'grp ':'')+(first?'grp-first ':'')+(last?'grp-last':'');
     cls=cls.replace(/\s+$/,'');
     h+='<tr'+(cls?' class="'+cls+'"':'')+'>';
-    if(grouped&&first)h+='<td class="mg stk stk-seq" rowspan="'+gcnt[gg]+'">'+rn+'</td>';
-    else if(!grouped)h+='<td class="stk stk-seq">'+rn+'</td>';
+    if(grouped&&first)h+='<td'+(noStick?' class="mg"':' class="mg stk stk-seq"')+' rowspan="'+gcnt[gg]+'">'+rn+'</td>';
+    else if(!grouped)h+=(noStick?'<td>'+rn+'</td>':'<td class="stk stk-seq">'+rn+'</td>');
     for(var c=0;c<cols.length;c++){
       var cc=cols[c],sc=stkCls(c),sty=(hasStk&&cc.stk)?stkStyle(c):'';
       if(grouped&&gsame[gg][c]){
@@ -1390,7 +1400,7 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp){
     h+='</tr>';
   }
   h+='</tbody><tfoot><tr>';
-  h+='<td class="stk stk-seq"><b>合计</b></td>';
+  h+=(noStick?'<td><b>合计</b></td>':'<td class="stk stk-seq"><b>合计</b></td>');
   var fcol=0;
   for(var c2=0;c2<cols.length;c2++){
     var cf=cols[c2],tf=(hasStk&&cf.stk)?(' class="stk"'+stkStyle(c2)):(fcol===firstStk&&!hasStk?' class="stk stk-1"':'');
@@ -1402,6 +1412,15 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp){
   }
   if(actionsFn)h+='<td class="act"></td>';
   h+='</tr></tfoot></table></div></div>';
+  return h;
+}
+/* 销售订单专用：左右分表代替多列 sticky，侧栏固定不参与横向滚动，彻底避免超长表多列冻结的合成卡顿 */
+function smartTableSplitHTML(mod,cols,rows,actionsFn,redraw,grp,splitN){
+  /* 左表禁用 rowspan：整行都可合并时会出现 0 高行；序号仍按分组编号，但逐行独立绘制 */
+  var leftCols=cols.slice(0,splitN).map(function(c){var o={};for(var k in c)o[k]=c[k];o.stk=false;o.noMerge=true;return o;}),rightCols=cols.slice(splitN);
+  var h='<div class="split-tbl"><div class="split-left">'+smartTableHTML(mod,leftCols,rows,null,redraw,grp,true)+'</div>'
+       +'<div class="split-right">'+smartTableHTML(mod,rightCols,rows,actionsFn,redraw,grp,true)+'</div></div>';
+  colFilterData[mod]={cols:cols,rows:rows||[],redraw:redraw||null};
   return h;
 }
 /* 列宽一次性锁定 + 冻结列 left 自适应：
@@ -1447,7 +1466,10 @@ function stkLayout(){
   }
 }
 function stkSync(){if(STK_RAF)return;STK_RAF=requestAnimationFrame(function(){STK_RAF=0;stkLayout();});}
-if(typeof MutationObserver!=='undefined')new MutationObserver(stkSync).observe(document.body,{childList:true,subtree:true});
+if(typeof MutationObserver!=='undefined'){
+  var stkHost=document.getElementById('content')||document.body;
+  new MutationObserver(stkSync).observe(stkHost,{childList:true,subtree:true});
+}
 window.addEventListener('resize',function(){
   var laid=document.querySelectorAll('table[data-laid]');
   for(var i=0;i<laid.length;i++)laid[i].removeAttribute('data-laid');
@@ -1455,7 +1477,7 @@ window.addEventListener('resize',function(){
 });
 stkSync();
 /* 横向滚动条固定在工作台底部：竖向滑到任何位置都可见，自动跟随当前可见的宽表 */
-var HBAR_T=null,HBAR_LOCK=false,HBAR_RAF=0;
+var HBAR_T=null,HBAR_LOCK=false,HBAR_DRAG=false,HBAR_LOCK_T=0,HBAR_RAF=0;
 function hbarLayout(sc){
   var bar=document.getElementById('hbar');if(!bar)return;
   var sb=document.querySelector('.sidebar');
@@ -1472,6 +1494,7 @@ function hbarUpdate(){
   var ih=window.innerHeight,best=null,bestScore=0;
   for(var i=0;i<list.length;i++){
     var sc=list[i];
+    if(sc.closest('.split-left'))continue;             /* 分表左侧固定区不参与底部滚动条 */
     if(sc.scrollWidth-sc.clientWidth<=2)continue;      /* 无横向溢出的表不参与 */
     var r=sc.getBoundingClientRect();
     var vis=Math.min(r.bottom,ih)-Math.max(r.top,0);
@@ -1486,16 +1509,19 @@ function hbarUpdate(){
   if(inner&&inner.style.width!==best.scrollWidth+'px')inner.style.width=best.scrollWidth+'px';
   bar.style.display='block';
   document.body.classList.add('hbar-on');
-  if(Math.abs(bar.scrollLeft-best.scrollLeft)>1)bar.scrollLeft=best.scrollLeft;
+  /* 用户正在拖底部滚动条时绝不反向回写，避免两个滚动条互相拉扯造成卡顿 */
+  if(!HBAR_DRAG&&!HBAR_LOCK&&Math.abs(bar.scrollLeft-best.scrollLeft)>1)bar.scrollLeft=best.scrollLeft;
 }
 function hbarSync(){if(HBAR_RAF)return;HBAR_RAF=requestAnimationFrame(function(){HBAR_RAF=0;hbarUpdate();});}
 (function hbarBind(){
   var bar=document.getElementById('hbar');if(!bar)return;
   bar.addEventListener('scroll',function(){
     if(HBAR_LOCK||!HBAR_T)return;
-    HBAR_LOCK=true;HBAR_T.scrollLeft=bar.scrollLeft;
-    setTimeout(function(){HBAR_LOCK=false;},0);
+    HBAR_LOCK=true;clearTimeout(HBAR_LOCK_T);HBAR_T.scrollLeft=bar.scrollLeft;
+    HBAR_LOCK_T=setTimeout(function(){HBAR_LOCK=false;hbarSync();},120);
   });
+  ['pointerdown','mousedown','touchstart'].forEach(function(ev){bar.addEventListener(ev,function(){HBAR_DRAG=true;clearTimeout(HBAR_LOCK_T);},{passive:true});});
+  ['pointerup','pointercancel','mouseup','touchend','touchcancel'].forEach(function(ev){bar.addEventListener(ev,function(){setTimeout(function(){HBAR_DRAG=false;},150);},{passive:true});});
   window.addEventListener('scroll',hbarSync,true);   /* 捕获阶段：页面竖向滚动与表内横向滚动都能收到 */
   window.addEventListener('resize',hbarSync);
   /* 只盯内容区（表格重绘的地方），不再监听整棵文档树，减少每次 DOM 变动带来的回调开销 */
@@ -4104,7 +4130,7 @@ function drawOrder(){
     function(r){return r.custName;});
   /* 同一订单内多品种：产品名称拼音 → 规格数字小到大（不打乱订单分组） */
   sortWithinGroups(rows,function(r){return r.no;},prodNameSpecCmp(rowProdName,rowProdSpec));
-  document.getElementById('orderTbl').innerHTML=smartTableHTML('order',orderCols(),rows,function(r){
+  document.getElementById('orderTbl').innerHTML=smartTableSplitHTML('order',orderCols(),rows,function(r){
     var btns='<button class="btn sm" onclick="openOrderForm(\''+r.id+'\')">编辑</button>';
     btns+='<button class="btn sm" onclick="openWrForm(\''+r.no+'\')">纪要</button>';
     if(orderShipped(r.no)<orderNeed(r))btns+='<button class="btn sm" onclick="openShipForm(null,\''+r.no+'\')">发货</button>';
@@ -4112,7 +4138,7 @@ function drawOrder(){
     btns+='<button class="btn sm" onclick="openMatchPanel(\'order\',\''+r.no+'\')">匹配回款</button>';
     btns+='<button class="btn sm dgr" onclick="delOrder(\''+r.id+'\')">删除</button>';
     return btns;
-  },drawOrder,{key:function(r){return r.no;}});
+  },drawOrder,{key:function(r){return r.no;}},5);
 }
 /* ================= 销售订单表单：客户分类→代理商→客户名称联动 + 多产品明细 ================= */
 var OF={};
