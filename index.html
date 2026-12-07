@@ -859,7 +859,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207o',_verChecking=false;
+var APP_VER='20261207p',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -3844,6 +3844,7 @@ function stockColsS(){
     {key:'batchNo',label:'批号',fmt:function(r){return esc(r.batchNo||'—');}},
     {key:'qty',label:'数量',fmt:function(r){return stockQtyText(r);},
       sumFn:function(rs){var t=0;rs.forEach(function(r){var p=findProd(r.pid);var per=p?prodPerBox(p):(Number(r.perBox)||1);t+=(Number(r.boxes)||0)*per+(Number(r.units)||0);});return t+' 盒';}},
+    {key:'prodDate',label:'生产日期',fmt:function(r){return esc(r.prodDate||'—');}},
     {key:'expire',label:'有效期至',fmt:function(r){return esc(r.expire||'—');}},
     {key:'agent',label:'代理商',fmt:function(r){var p=findProd(r.pid)||{};return esc(p.agent||'—');}},
     {key:'brand',label:'商标',fmt:function(r){var p=findProd(r.pid)||{};return esc(p.brand||'—');}}
@@ -3918,6 +3919,12 @@ function delProd(id){
   db.docs=(db.docs||[]).filter(function(x){return !(x.scope==='prod'&&x.refId===id);});
   save();render();
 }
+/* 效期双向推算（销售库存）：有效期至 = 生产日期 + 3 年 - 1 天；生产日期 = 有效期至 - 3 年 + 1 天。
+   两框均可手动改，谁最后填写以谁为准（自动带出的值不再回推对方），适配 18/24 个月效期品种 */
+function stkExpFromProd(v){var s=String(v||'').replace(/-/g,'');if(!/^\d{8}$/.test(s))return '';var y=+s.slice(0,4),m=+s.slice(4,6)-1,d=+s.slice(6,8);var dt=new Date(y+3,m,d-1);return dt.getFullYear()+'-'+p2(dt.getMonth()+1)+'-'+p2(dt.getDate());}
+function stkProdFromExp(v){var s=String(v||'').replace(/-/g,'');if(!/^\d{8}$/.test(s))return '';var y=+s.slice(0,4),m=+s.slice(4,6)-1,d=+s.slice(6,8);var dt=new Date(y-3,m,d+1);return dt.getFullYear()+'-'+p2(dt.getMonth()+1)+'-'+p2(dt.getDate());}
+function stkProdCalc(el){var e=formEl('expire');if(e)e.value=stkExpFromProd(el?el.value:'');}
+function stkExpCalc(el){var pr=formEl('prodDate');if(pr)pr.value=stkProdFromExp(el?el.value:'');}
 /* 入库表单：bid 为批次id则编辑该条库存记录 */
 function openInForm(bid){
   var b=bid?db.batches.filter(function(x){return x.id===bid;})[0]:null;
@@ -3929,11 +3936,12 @@ function openInForm(bid){
     {key:'spec',label:'规格',readonly:true},
     {key:'totalUnits',label:'数量（总盒数）',type:'number',required:true,minZero:true,ph:'如 1000'},
     {key:'batchNo',label:'批号',required:true},
-    {key:'expire',label:'有效期至',type:'date',required:true},
+    {key:'prodDate',label:'生产日期',type:'date',oninput:'stkProdCalc',hint:'填写后自动算出有效期至（+3年-1天），可手动改'},
+    {key:'expire',label:'有效期至',type:'date',required:true,oninput:'stkExpCalc',hint:'也可先填有效期自动反推生产日期；两框均可手动改（适配18/24个月效期品种）'},
     {key:'brand',label:'商标',readonly:true},
     {key:'note',label:'备注',full:true}
   ];
-  var vals=b?{cat:(bp&&(bp.cat==='自销'||bp.cat==='OEM'))?bp.cat:'',pid:b.pid,spec:bp?bp.spec:'',totalUnits:(Number(b.boxes)||0)*(bp?prodPerBox(bp):(Number(b.perBox)||1))+(Number(b.units)||0),batchNo:b.batchNo,expire:b.expire,agent:bp?bp.agent:'',brand:bp?bp.brand:'',note:b.note}:{};
+  var vals=b?{cat:(bp&&(bp.cat==='自销'||bp.cat==='OEM'))?bp.cat:'',pid:b.pid,spec:bp?bp.spec:'',totalUnits:(Number(b.boxes)||0)*(bp?prodPerBox(bp):(Number(b.perBox)||1))+(Number(b.units)||0),batchNo:b.batchNo,prodDate:b.prodDate||'',expire:b.expire,agent:bp?bp.agent:'',brand:bp?bp.brand:'',note:b.note}:{};
   openForm(b?'编辑库存记录':'新增入库',fields,vals,function(v){
     var p=findProd(v.pid);
     if(!p){markErr('pid');alert('请选择产品名称');return;}
@@ -3942,10 +3950,10 @@ function openInForm(bid){
     if(!(t>0)){markErr('totalUnits');alert('请填写数量（总盒数，大于0）');return;}
     var boxes=Math.floor(t/per),units=t%per;
     if(b){
-      b.pid=v.pid;b.perBox=per;b.batchNo=v.batchNo;b.expire=v.expire;b.note=v.note;
+      b.pid=v.pid;b.perBox=per;b.batchNo=v.batchNo;b.prodDate=v.prodDate||'';b.expire=v.expire;b.note=v.note;
       b.boxes=boxes;b.units=units;touch(b);
     }else{
-      db.batches.push(touch({id:uid(),pid:v.pid,perBox:per,batchNo:v.batchNo,expire:v.expire,
+      db.batches.push(touch({id:uid(),pid:v.pid,perBox:per,batchNo:v.batchNo,prodDate:v.prodDate||'',expire:v.expire,
         boxes:boxes,units:units,inBoxes:boxes,inUnits:units,inDate:today(),note:v.note}));
     }
     save();closeModal();render();
@@ -4029,11 +4037,11 @@ function exportStock(){
   var rows=stockSort(filterStock()),out=[];
   for(var i=0;i<rows.length;i++){
     var b=rows[i],p=findProd(b.pid)||{};
-    out.push({seq:i+1,cat:p.cat||'',name:p.name||'',spec:p.spec||'',batchNo:b.batchNo||'',qty:stockQtyText(b),expire:b.expire||'',agent:p.agent||'',brand:p.brand||''});
+    out.push({seq:i+1,cat:p.cat||'',name:p.name||'',spec:p.spec||'',batchNo:b.batchNo||'',qty:stockQtyText(b),prodDate:b.prodDate||'',expire:b.expire||'',agent:p.agent||'',brand:p.brand||''});
   }
   exportXLS('销售库存',[
     {key:'seq',label:'序号'},{key:'cat',label:'产品分类'},{key:'name',label:'产品名称'},{key:'spec',label:'规格'},
-    {key:'batchNo',label:'批号'},{key:'qty',label:'数量'},{key:'expire',label:'有效期至'},
+    {key:'batchNo',label:'批号'},{key:'qty',label:'数量'},{key:'prodDate',label:'生产日期'},{key:'expire',label:'有效期至'},
     {key:'agent',label:'代理商'},{key:'brand',label:'商标'}
   ],out);
 }
@@ -4053,7 +4061,7 @@ function importStockExcel(input){
         if(row.join(',').indexOf('产品名称')>=0||row.join(',').indexOf('批号')>=0){headRow=i;break;}
       }
       if(headRow<0){alert('未识别到表头，请先点击"模板"下载模板按格式填写');return;}
-      var map={'产品分类':'cat','产品名称':'name','规格':'spec','批号':'batchNo','数量':'qty','有效期至':'expire','代理商':'agent','商标':'brand'};
+      var map={'产品分类':'cat','产品名称':'name','规格':'spec','批号':'batchNo','数量':'qty','生产日期':'prodDate','有效期至':'expire','代理商':'agent','商标':'brand'};
       var head=json[headRow];
       for(var j=0;j<head.length;j++){
         var hc=String(head[j]==null?'':head[j]).trim();
@@ -4073,7 +4081,9 @@ function importStockExcel(input){
         if(rec.cat!=='自销'&&rec.cat!=='OEM'){skip++;skipMsg.push('第'+(k+1)+'行：产品分类需为 自销 或 OEM');continue;}
         if(!rec.name){skip++;skipMsg.push('第'+(k+1)+'行：产品名称缺失');continue;}
         if(!rec.batchNo){skip++;skipMsg.push('第'+(k+1)+'行：批号缺失');continue;}
+        rec.prodDate=xlDate(rec.prodDate)||rec.prodDate;   /* 生产日期列若是 Excel 日期，先归一 */
         rec.expire=xlDate(rec.expire)||rec.expire;   /* 有效期列若是 Excel 日期，先归一成 2026-05-11 再入库 */
+        if(!rec.expire&&rec.prodDate)rec.expire=stkExpFromProd(rec.prodDate);   /* 只填了生产日期 → 自动推算有效期（+3年-1天） */
         if(!rec.expire){skip++;skipMsg.push('第'+(k+1)+'行：有效期至缺失');continue;}
         // 数量支持"3件100盒"、"1000盒"、"1000"三种写法
         var m=String(rec.qty||'').match(/^(\d+)\s*件\s*(\d+)?\s*盒?$/);
@@ -4092,7 +4102,7 @@ function importStockExcel(input){
         if(!p){skip++;skipMsg.push('第'+(k+1)+'行：产品档案中未找到「'+rec.cat+'」分类下名称为「'+rec.name+'」的产品，请先在产品档案中新增');continue;}
         var per2=prodPerBox(p);
         var boxes=Math.floor(t/per2),units=t%per2;
-        db.batches.push({id:uid(),pid:p.id,perBox:per2,batchNo:rec.batchNo,expire:rec.expire,
+        db.batches.push({id:uid(),pid:p.id,perBox:per2,batchNo:rec.batchNo,prodDate:rec.prodDate||'',expire:rec.expire,
           boxes:boxes,units:units,inBoxes:boxes,inUnits:units,inDate:today(),note:''});
         added++;
       }
@@ -4115,10 +4125,10 @@ function findProdByNameCat(name,cat,spec){
 }
 /* 下载销售库存导入模板 */
 function downStockTpl(){
-  var headers=['产品分类','产品名称','规格','批号','数量','有效期至','代理商','商标','备注'];
+  var headers=['产品分类','产品名称','规格','批号','数量','生产日期','有效期至','代理商','商标','备注'];
   var examples=[
-    ['自销','示例阿莫西林胶囊','0.25g*24粒','20260801','3件100盒','2028-07-31','示例代理商医药有限公司','XX制药','示例备注'],
-    ['OEM','示例感冒灵颗粒','10g*9袋','20260802','500盒','2027-12-31','示例代理商医药有限公司','YY药业','']
+    ['自销','示例阿莫西林胶囊','0.25g*24粒','20260801','3件100盒','2025-08-01','2028-07-31','示例代理商医药有限公司','XX制药','示例备注'],
+    ['OEM','示例感冒灵颗粒','10g*9袋','20260802','500盒','2025-01-01','2027-12-31','示例代理商医药有限公司','YY药业','']
   ];
   if(window.XLSX){
     var ws=XLSX.utils.aoa_to_sheet([headers].concat(examples));
