@@ -840,7 +840,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261204i',_verChecking=false;
+var APP_VER='20261207a',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1825,7 +1825,7 @@ function obRowHTML(i,r){
     +'<td><input type="number" step="0.001" value="'+v(r.price)+'" oninput="obRowPrice('+i+',this.value)"></td>'
     +'<td><span class="ob-amt" id="ob_amt'+i+'">'+(obAmtOf(r)>0?fmtM(obAmtOf(r)):'')+'</span></td>'
     +'<td><input list="ob_dlb'+i+'" value="'+v(r.batchNo)+'" onchange="obRowBatch('+i+',this.value)">'+dlB+'</td>'
-    +'<td><input list="ob_dlp'+i+'" value="'+v(r.prodDate)+'" onchange="obRowSet('+i+',\'prodDate\',this.value)">'+dlP+'</td>'
+    +'<td><input list="ob_dlp'+i+'" value="'+v(r.prodDate)+'" onchange="obRowProdDate('+i+',this.value)">'+dlP+'</td>'
     +'<td><input list="ob_dle'+i+'" value="'+v(r.expire)+'" onchange="obRowSet('+i+',\'expire\',this.value)">'+dlE+'</td>'
     +'<td><button class="btn ghost sm" onclick="obRowDel('+i+')">删</button></td></tr>';
 }
@@ -1958,16 +1958,31 @@ function obRowBatch(i,v){
   if(inputs[9])inputs[9].value=r.prodDate||'';
   if(inputs[10])inputs[10].value=r.expire||'';
 }
-/* 生产日期/有效期联动销售库存批次（pid+批号） */
+/* 有效期至 = 生产日期 + 3 年 - 1 天（如 20261021 → 20291020）；支持 yyyy-mm-dd / yyyymmdd，输出 8 位 */
+function obExpireFromProd(pd){
+  var s=String(pd||'').replace(/-/g,'');
+  if(!/^\d{8}$/.test(s))return '';
+  var y=+s.slice(0,4),m=+s.slice(4,6),d=+s.slice(6,8);
+  var dt=new Date(y+3,m-1,d-1);   /* JS Date 自动处理跨月/闰年 */
+  return ''+dt.getFullYear()+p2(dt.getMonth()+1)+p2(dt.getDate());
+}
+/* 生产日期/有效期联动销售库存批次（pid+批号）：生产日期取库存，有效期按规则自动算（可手改） */
 function obFillBatchInfo(i){
   var r=OB.rows[i];r.prodDate='';r.expire='';
   if(!r.pid||!r.batchNo)return;
   for(var k=0;k<db.batches.length;k++){var b=db.batches[k];
     if(b.pid===r.pid&&b.batchNo===r.batchNo){
       r.prodDate=b.prodDate?String(b.prodDate).replace(/-/g,''):'';
-      r.expire=b.expire?String(b.expire).replace(/-/g,''):'';
+      r.expire=obExpireFromProd(r.prodDate);
       break;
     }}
+}
+/* 手动改生产日期 → 有效期自动重算（用户仍可直接改有效期覆盖） */
+function obRowProdDate(i,v){
+  OB.rows[i].prodDate=String(v||'').replace(/-/g,'');
+  OB.rows[i].expire=obExpireFromProd(OB.rows[i].prodDate);
+  var inputs=document.querySelectorAll('.ob-rows tbody tr:nth-child('+(i+1)+') input');
+  if(inputs[10])inputs[10].value=OB.rows[i].expire||'';
 }
 function obRowAdd(){OB.rows.push(obRowBlank());render();}
 function obRowDel(i){OB.rows.splice(i,1);if(!OB.rows.length)OB.rows.push(obRowBlank());render();}
@@ -2029,7 +2044,7 @@ function obRowFromOrder(o){
     for(var k=0;k<db.batches.length;k++){var b=db.batches[k];
       if(b.pid===r.pid&&b.batchNo===r.batchNo){
         r.prodDate=b.prodDate?String(b.prodDate).replace(/-/g,''):'';
-        r.expire=b.expire?String(b.expire).replace(/-/g,''):'';
+        r.expire=obExpireFromProd(r.prodDate);   /* 有效期=生产日期+3年-1天 */
         break;
       }}
   }
@@ -2104,54 +2119,26 @@ function obPairOf(r){   /* 同一订单的正/负配对单 */
   }
   return null;
 }
-/* ---- 导出 Excel（.xls，内置 24cm×14cm 打印版式，Excel 打开即可直接打印） ---- */
-function obExcelPageHTML(r,rows,pi,pn,sub,total){
-  var st=r.staff||{};
-  var h='<table style="border:none;width:100%;table-layout:fixed">'
-    +'<tr><td style="border:none;font-size:16pt;font-weight:bold;text-align:center" colspan="3">'+OB_COMPANY+'产品出库单（随货同行单）</td></tr>'
-    +'<tr style="height:16pt"><td style="border:none;width:55%">收货单位：'+esc(r.custName||'')+'</td><td style="border:none;width:22%">发货日期：'+esc(r.shipDate||'')+'</td><td style="border:none;width:23%">单号：'+esc(r.no||'')+'</td></tr>'
-    +'<tr style="height:16pt"><td style="border:none">收货地址：'+esc(r.addr||'')+'</td><td style="border:none"></td><td style="border:none">销售日期：'+esc(r.saleDate||'')+'</td></tr>'
-    +'</table>'
-    +'<table class="xt"><colgroup>'
-    +'<col style="width:12.5%"><col style="width:13.5%"><col style="width:10%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:4.5%">'
-    +'<col style="width:6.5%"><col style="width:7.5%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:8%">'
-    +'</colgroup><thead><tr style="height:14pt"><th style="text-align:left">药品通用名称</th><th>批准文号</th><th>规格</th><th>件装量</th><th>剂型</th><th>单位</th><th>数量</th><th>单价</th><th>金额</th><th>批号</th><th>生产日期</th><th>有效期至</th></tr></thead><tbody>';
-  for(var i=0;i<OB_PPAGE;i++){
-    var row=rows[pi*OB_PPAGE+i];
-    if(row&&row.name){
-      var amt=obAmtOf(row);
-      h+='<tr style="height:19pt"><td style="text-align:left">'+esc(row.name)+'</td><td>'+esc(row.approveNo||'')+'</td><td>'+esc(row.spec||'')+'</td>'
-        +'<td>'+esc(row.pack||'')+'</td><td>'+esc(row.dosage||'')+'</td><td>'+esc(row.unit||'盒')+'</td>'
-        +'<td>'+esc(row.qty||'')+'</td><td style="text-align:right">'+(Number(row.price)?fmtM(Number(row.price)):'')+'</td>'
-        +'<td style="text-align:right">'+(amt?fmtM(amt):'')+'</td><td>'+esc(row.batchNo||'')+'</td><td>'+esc(row.prodDate||'')+'</td><td>'+esc(row.expire||'')+'</td></tr>';
-    }else{
-      h+='<tr style="height:19pt"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
-    }
-  }
-  h+='</tbody><tfoot><tr style="height:16pt"><td colspan="6" style="text-align:left">金额合计大写：'+numCNY(total)+'</td>'
-    +'<td colspan="3" style="text-align:left">总计：'+(total?fmtM(total):'0.000')+' 元</td>'
-    +'<td colspan="2">本页小计</td><td style="text-align:right">'+(sub?fmtM(sub):'')+'</td></tr></tfoot></table>'
-    +'<table style="border:none;width:100%;font-size:9.5pt">'
-    +'<tr style="height:15pt"><td style="border:none;width:25%">销售员 '+esc(st.sale||'')+'</td><td style="border:none;width:25%">开票员 '+esc(st.ticket||'')+'</td><td style="border:none;width:25%">发货员 '+esc(st.shipper||'')+'</td><td style="border:none;width:25%">复核员 '+esc(st.check||'')+'</td></tr>'
-    +'<tr style="height:15pt"><td colspan="4" style="border:none">生产企业（上市许可持有人）：'+OB_COMPANY+'</td></tr>'
-    +'<tr style="height:15pt"><td colspan="4" style="border:none">地址：'+OB_ADDR+'　电话：'+OB_TEL+'</td></tr>'
-    +'<tr style="height:15pt"><td colspan="2" style="border:none">药品特殊药品：非质量问题概不退换！</td><td colspan="2" style="border:none;text-align:right">此单为公司出库专用票据　第'+(pi+1)+'页 共'+pn+'页</td></tr>'
-    +'</table>';
-  return h;
-}
-function obExcelPagesHTML(r){
-  var rows=(r.rows||[]).filter(function(x){return x&&x.name;});
-  var total=obTotalOf(r);
-  var pn=Math.max(1,Math.ceil(rows.length/OB_PPAGE));
-  var h='';
-  for(var p=0;p<pn;p++){
-    var sub=0;
-    for(var i=p*OB_PPAGE;i<Math.min((p+1)*OB_PPAGE,rows.length);i++)sub+=obAmtOf(rows[i]);
-    if(p>0)h+='<br style="mso-special-character:line-break;page-break-before:always">';
-    h+=obExcelPageHTML(r,rows,p,pn,Math.round(sub*1000)/1000,total);
-  }
-  return h;
-}
+/* ---- 导出 Excel（.xls，24cm×14cm）：直接复用工作台打印预览的同一套 HTML + 同款样式 ----
+   以前导出另维护一套 obExcelPageHTML，格式与屏幕预览会漂移；现在导出=obPagesHTML，
+   内嵌样式与工作台 .ob-* 完全一致，保证「导出明细 = 屏幕所见」 */
+var OB_XLS_STYLE='@page{size:24cm 14cm;margin:0}'
+ +'body{margin:0;font-family:\'Songti SC\',\'STSong\',\'SimSun\',serif;color:#000}'
+ +'.ob-page{width:24cm;height:13.9cm;background:#fff;color:#000;font-family:\'Songti SC\',\'STSong\',\'SimSun\',serif;'
+ +'padding:5mm 7mm;box-sizing:border-box;display:flex;flex-direction:column;page-break-after:always}'
+ +'.ob-page:last-child{page-break-after:auto}'
+ +'.ob-title{font-size:16pt;font-weight:700;text-align:center;letter-spacing:2px;white-space:nowrap}'
+ +'.ob-info{display:grid;grid-template-columns:1fr auto auto;gap:2px 20px;font-size:9.5pt;margin:4px 0 3px}'
+ +'.ob-tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt;flex:1 1 auto}'
+ +'.ob-tbl th,.ob-tbl td{border:1px solid #000;padding:1.5px 3px;text-align:center;word-break:break-all;font-weight:400}'
+ +'.ob-tbl th{font-weight:600;padding:3px 2px;background:#fff}'
+ +'.ob-tbl td.l,.ob-tbl th.l{text-align:left}'
+ +'.ob-tbl tfoot td{padding:3px}'
+ +'.ob-foot{margin-top:auto;font-size:9.5pt;line-height:1.55;padding-top:4px}'
+ +'.ob-foot .frow{display:flex;gap:26px;flex-wrap:nowrap;white-space:nowrap;justify-content:space-between}'
+ +'.ob-foot .flast{display:flex;justify-content:space-between;white-space:nowrap}'
+ +'.ob-tbl td.r,.ob-tbl th.r{text-align:right}';
+function obExcelPagesHTML(r){return obPagesHTML(r);}
 function obExportExcel(rec){
   var r=rec||null;
   if(!r){if(!obSaveRec(true))return;r=OB;}
@@ -2160,19 +2147,15 @@ function obExportExcel(rec){
     var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"/>'
       +'<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>'+esc(r.no||'出库单')+'</x:Name>'
       +'<x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->'
-      +'<style>@page{size:24cm 14cm;margin:0.7cm}body{font-family:SimSun,serif;color:#000}'
-      +'.xt{border-collapse:collapse;width:100%;table-layout:fixed}.xt th,.xt td{border:1px solid #000;font-size:9pt;text-align:center;padding:2px 3px}.xt th{font-weight:bold}'
-      +'</style></head><body>'+obExcelPagesHTML(r)+'</body></html>';
+      +'<style>'+OB_XLS_STYLE+'</style></head><body>'+obExcelPagesHTML(r)+'</body></html>';
     obDownloadBlob(html,(r.no||'出库单')+'.xls');
     return;
   }
   /* 带赠品订单的正/负两张 → 一个 Excel 文件，sheet 命名「正数」「负数」，每 sheet 均 24cm×14cm 打印版式 */
   var pos=r.pair==='neg'?pair:r,neg=r.pair==='neg'?r:pair;
-  var st='@page{size:24cm 14cm;margin:0.7cm}body{font-family:SimSun,serif;color:#000}'
-    +'.xt{border-collapse:collapse;width:100%;table-layout:fixed}.xt th,.xt td{border:1px solid #000;font-size:9pt;text-align:center;padding:2px 3px}.xt th{font-weight:bold}';
   obDownloadWorkbook([
-    {name:'正数',style:'<style>'+st+'</style>',html:obExcelPagesHTML(pos)},
-    {name:'负数',style:'<style>'+st+'</style>',html:obExcelPagesHTML(neg)}
+    {name:'正数',style:'<style>'+OB_XLS_STYLE+'</style>',html:obExcelPagesHTML(pos)},
+    {name:'负数',style:'<style>'+OB_XLS_STYLE+'</style>',html:obExcelPagesHTML(neg)}
   ],(pos.no||'出库单')+'.xls');
 }
 function obDownloadBlob(html,filename){
@@ -4112,7 +4095,7 @@ function renderOrderForm(){
   var cs=['省总','大包商','零散客户'];
   for(var i=0;i<cs.length;i++)h+='<option value="'+cs[i]+'"'+(OF.cat===cs[i]?' selected':'')+'>'+cs[i]+'</option>';
   h+='</select></div>';
-  h+='<div class="fitem"><label>代理商 <b>*</b></label><select data-k="agent" onchange="orderAgentSel(this)">'+orderAgentOptsHTML(OF.cat,OF.agent)+'</select></div>';
+  h+='<div class="fitem"><label>代理商 <b>*</b></label><input data-k="agent" list="dl_agent" value="'+esc(OF.agent)+'" placeholder="可从列表选择，也可手动填写" oninput="orderAgentSel(this)" onchange="orderAgentSel(this)"><datalist id="dl_agent">'+orderAgentDLOptsHTML(OF.cat)+'</datalist></div>';
   var cl=orderCustList(OF.cat,OF.agent);
   h+='<div class="fitem"><label>客户名称 <b>*</b></label><input data-k="custName" list="dl_custName" value="'+esc(OF.custName)+'" placeholder="从列表选择或手动输入下游客户" oninput="orderPolRefresh()"><datalist id="dl_custName">';
   for(var d=0;d<cl.length;d++)h+='<option value="'+esc(cl[d])+'">';
@@ -4136,7 +4119,7 @@ function saveOrderForm(){
   if(!no){alert('请填写订单号（手动输入）');return;}
   var cat=formVal('cat'),agent=formVal('agent'),custName=formVal('custName'),shipDate=formVal('shipDate');
   if(!cat){alert('请选择客户分类');return;}
-  if(!agent){alert('请选择代理商');return;}
+  if(!agent){alert('请填写或选择代理商');return;}
   if(!custName){alert('请填写客户名称');return;}
   if(!shipDate){alert('请选择发货日期');return;}
   var items=[];
@@ -4227,6 +4210,12 @@ function orderAgentOptsHTML(cat,keep){
   for(var i=0;i<opts.length;i++)h+='<option value="'+esc(opts[i])+'"'+(keep===opts[i]?' selected':'')+'>'+esc(opts[i])+'</option>';
   return h;
 }
+/* 代理商 datalist 候选（可手填）：客户档案里按分类筛出的代理商 */
+function orderAgentDLOptsHTML(cat){
+  var opts=orderAgentOpts(cat,''),h='';
+  for(var i=0;i<opts.length;i++)h+='<option value="'+esc(opts[i])+'">';
+  return h;
+}
 function orderCustList(cat,agent){
   var same=db.customers.filter(function(c){return c.cat===cat;});
   if(agent){var f=same.filter(function(c){return c.agent===agent;});if(f.length)same=f;}
@@ -4234,16 +4223,20 @@ function orderCustList(cat,agent){
 }
 function orderCatSel(sel){
   var cat=sel?sel.value:'';
+  /* 分类变化 → 刷新代理商 datalist 候选；若只剩一个候选则自动带出，多个/没有则由用户选或手填 */
+  var dl=document.getElementById('dl_agent');
+  if(dl)dl.innerHTML=orderAgentDLOptsHTML(cat);
+  var opts=orderAgentOpts(cat,'');
   var ael=document.querySelector('[data-k="agent"]');
-  if(ael)ael.innerHTML=orderAgentOptsHTML(cat,'');
-  orderFillCust(cat,'');
+  if(ael&&opts.length===1&&!String(ael.value||'').trim())ael.value=opts[0];
+  orderFillCust(cat,ael?ael.value:'');
   orderRefreshItemProds();
   orderPolRefresh();
 }
 function orderAgentSel(sel){
   var cel=document.querySelector('[data-k="cat"]');
-  OF.agent=sel?sel.value:'';
-  orderFillCust(cel?cel.value:'',sel?sel.value:'');
+  OF.agent=sel?String(sel.value||'').trim():'';
+  orderFillCust(cel?cel.value:'',OF.agent);
   orderRefreshItemProds();
   orderPolRefresh();
 }
@@ -7441,6 +7434,7 @@ function prodColsS(){
     {key:'cat',label:'产品分类',fmt:function(r){return prodCatTag(r.cat);}},
     {key:'name',label:'产品名称'},
     {key:'spec',label:'规格'},
+    {key:'approveNo',label:'批准文号',fmt:function(r){return esc(r.approveNo||'—');}},
     {key:'custCat',label:'客户分类',fmt:function(r){return r.custCat?custCatTag(r.custCat):'—';}},
     {key:'agent',label:'代理商',fmt:function(r){return esc(r.agent||'—');}},
     {key:'custName',label:'客户名称',fmt:function(r){return esc(r.custName||'—');}},
@@ -7472,13 +7466,13 @@ function exportProd(){
   var rows=prodArchiveSort(smartFiltered('prod',prodColsS(),filterProd())),out=[];
   for(var i=0;i<rows.length;i++){
     var p=rows[i];
-    out.push({seq:i+1,cat:p.cat||'',name:p.name||'',spec:p.spec||'',custCat:p.custCat||'',agent:p.agent||'',custName:p.custName||'',brand:p.brand||'',basePrice:prodPrice(p,'basePrice'),supplyPrice:prodPrice(p,'supplyPrice'),invoicePrice:prodPrice(p,'invoicePrice'),netPrice:prodPrice(p,'netPrice'),
+    out.push({seq:i+1,cat:p.cat||'',name:p.name||'',spec:p.spec||'',approveNo:p.approveNo||'',custCat:p.custCat||'',agent:p.agent||'',custName:p.custName||'',brand:p.brand||'',basePrice:prodPrice(p,'basePrice'),supplyPrice:prodPrice(p,'supplyPrice'),invoicePrice:prodPrice(p,'invoicePrice'),netPrice:prodPrice(p,'netPrice'),
       contractEnd:(p.cat==='OEM'?(p.contractEnd||''):''),
       contractCnt:(p.cat==='OEM'?docCount('prod',p.id,'contract'):''),
       materialCnt:docCount('prod',p.id,'material')});
   }
   exportXLS('产品档案',[
-    {key:'seq',label:'序号'},{key:'cat',label:'产品分类'},{key:'name',label:'产品名称'},{key:'spec',label:'规格'},
+    {key:'seq',label:'序号'},{key:'cat',label:'产品分类'},{key:'name',label:'产品名称'},{key:'spec',label:'规格'},{key:'approveNo',label:'批准文号'},
     {key:'custCat',label:'客户分类'},{key:'agent',label:'代理商'},{key:'custName',label:'客户名称'},{key:'brand',label:'商标'},
     {key:'basePrice',label:'底价'},{key:'supplyPrice',label:'供货价'},{key:'invoicePrice',label:'开票价'},{key:'netPrice',label:'挂网价格'},
     {key:'contractEnd',label:'合同到期日'},{key:'contractCnt',label:'销售合同份数'},{key:'materialCnt',label:'产品资料份数'}
@@ -7500,7 +7494,7 @@ function importProdExcel(input){
         if(row.join(',').indexOf('产品分类')>=0||row.join(',').indexOf('产品名称')>=0){headRow=i;break;}
       }
       if(headRow<0){alert('未识别到表头，请先点击"模板"下载模板按格式填写');return;}
-      var map={'产品分类':'cat','客户分类':'custCat','代理商':'agent','客户名称':'custName','产品名称':'name','规格':'spec','商标':'brand','底价':'basePrice','供货价':'supplyPrice','开票价':'invoicePrice','挂网价格':'netPrice'};
+      var map={'产品分类':'cat','客户分类':'custCat','代理商':'agent','客户名称':'custName','产品名称':'name','规格':'spec','批准文号':'approveNo','商标':'brand','底价':'basePrice','供货价':'supplyPrice','开票价':'invoicePrice','挂网价格':'netPrice'};
       var head=json[headRow];
       for(var j=0;j<head.length;j++){
         var hc=String(head[j]==null?'':head[j]).trim();
@@ -7534,10 +7528,10 @@ function importProdExcel(input){
 }
 /* 下载产品档案导入模板 */
 function downProdTpl(){
-  var headers=['产品分类','产品名称','规格','客户分类','代理商','客户名称','商标','底价','供货价','开票价','挂网价格'];
+  var headers=['产品分类','产品名称','规格','批准文号','客户分类','代理商','客户名称','商标','底价','供货价','开票价','挂网价格'];
   var examples=[
-    ['自销','阿莫西林胶囊','0.25g*24粒','省总','示例代理商医药有限公司','示例客户（连锁总部）','XX制药',8.5,'','',''],
-    ['OEM','复方感冒灵颗粒','10g*9袋','大包商','示例代理商医药有限公司','示例客户（商业公司）','YY药业','',7.5,9.0,11.5]
+    ['自销','阿莫西林胶囊','0.25g*24粒','国药准字H13020000','省总','示例代理商医药有限公司','示例客户（连锁总部）','XX制药',8.5,'','',''],
+    ['OEM','复方感冒灵颗粒','10g*9袋','国药准字Z44021940','大包商','示例代理商医药有限公司','示例客户（商业公司）','YY药业','',7.5,9.0,11.5]
   ];
   if(window.XLSX){
     var ws=XLSX.utils.aoa_to_sheet([headers].concat(examples));
