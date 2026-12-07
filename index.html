@@ -122,13 +122,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .tbl-scroll::-webkit-scrollbar{height:9px}
 .tbl-scroll::-webkit-scrollbar-thumb{background:#c7c7cc;border-radius:8px}
 .tbl-scroll::-webkit-scrollbar-track{background:transparent}
-/* 横向滚动条：固定在整个工作台底部，竖向滑到任何位置都能看到；自动跟随当前可见的宽表 */
-#hbar{position:fixed;left:0;right:0;bottom:0;height:16px;overflow-x:auto;overflow-y:hidden;display:none;z-index:70;background:#fff;border-top:1px solid var(--accent-g1);padding:2px 0}
-#hbar>div{height:1px}
-#hbar::-webkit-scrollbar{height:11px}
-#hbar::-webkit-scrollbar-thumb{background:#aeaeb4;border-radius:8px}
-#hbar::-webkit-scrollbar-track{background:transparent}
-body.hbar-on .content{padding-bottom:40px}
+/* 横向滚动条：只保留表格自带的底部滚动条（滚动条就在表下方，更直观美观）；
+   原先固定在工作台底部的 #hbar 横条已移除，避免同一份横向滚动出现两条滚动条 */
 /* 合并单元格（rowspan）：内容与标记上下左右居中 */
 td.mg{vertical-align:middle;text-align:left}
 td.mg>.tag,td.mg>span.tag{display:inline-block;vertical-align:middle}
@@ -145,17 +140,24 @@ tbody tr.grp-last td{border-bottom:0}
   .split-left{max-width:100vw}
   .split-left .tbl-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 }
-/* 明细表竖向滚动：表头（名头）钉住不动，只有数据行在表内上下滚动（全平台统一） */
-.tbl-scroll{overflow-x:auto;overflow-y:auto;max-height:calc(100vh - 252px)}
+/* 明细表竖向滚动：表头（名头）钉住不动，只有数据行在表内上下滚动（全平台统一）
+   桌面端 100vh-180px：表格基本顶到屏幕底部（页面上方=顶栏+工具条+卡片边距约 160px），只保留表内右侧一条竖滚动条 */
+.tbl-scroll{overflow-x:auto;overflow-y:auto;max-height:calc(100vh - 180px)}
 .tbl-scroll th{position:sticky;top:0;z-index:3}
 .tbl-scroll th.stk{z-index:5}
 /* 左右分表（销售订单）：左右容器各自竖向滚动，scrollTop 由 JS 同步保持左右行对齐 */
-.split-left .tbl-scroll{overflow-x:hidden;overflow-y:auto;max-height:calc(100vh - 252px)}
-.split-right .tbl-scroll{overflow-y:auto;max-height:calc(100vh - 252px)}
+.split-left .tbl-scroll{overflow-x:hidden;overflow-y:auto;max-height:calc(100vh - 180px)}
+.split-right .tbl-scroll{overflow-y:auto;max-height:calc(100vh - 180px)}
 @media(max-width:560px){
   .tbl-scroll{max-height:calc(100vh - 238px)}
   .split-left .tbl-scroll{overflow-x:auto;max-height:calc(100vh - 238px)}
   .split-right .tbl-scroll{max-height:calc(100vh - 238px)}
+}
+/* 桌面端：表格要顶到屏幕底部（只留表内一条竖滚动条），压掉内容区底部留白与末尾卡片外边距，
+   避免页面出现第二条竖滚动条 */
+@media(min-width:561px){
+  .content{padding-bottom:0}
+  .content>.card:last-child{margin-bottom:0}
 }
 /* ================= 苹果风增强：马卡龙渐变 / 毛玻璃 / 圆角 / 移动端 ================= */
 html,body{max-width:100%;overflow-x:hidden}
@@ -610,7 +612,6 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
   <div class="m-bd" id="wdBody"></div>
   <div class="m-ft"><button class="btn pri" onclick="closeWaveDetail()">关闭</button></div>
 </div></div>
-<div id="hbar"><div></div></div>
 
 <button id="vFab" onclick="voiceOpen()" title="语音 / 图片录入：说一句话或传一张图，自动整理成表单"><span class="ico">🎤</span> 语音/图片录入</button>
 
@@ -873,7 +874,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207q',_verChecking=false;
+var APP_VER='20261207r',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1507,59 +1508,6 @@ window.addEventListener('resize',function(){
   stkSync();
 });
 stkSync();
-/* 横向滚动条固定在工作台底部：竖向滑到任何位置都可见，自动跟随当前可见的宽表 */
-var HBAR_T=null,HBAR_LOCK=false,HBAR_DRAG=false,HBAR_LOCK_T=0,HBAR_RAF=0;
-function hbarLayout(sc){
-  var bar=document.getElementById('hbar');if(!bar)return;
-  var sb=document.querySelector('.sidebar');
-  if(!sc||!sb){bar.style.left='0px';bar.style.right='0px';return;}
-  var t=sc.getBoundingClientRect(),iw=window.innerWidth,ih=window.innerHeight;
-  bar.style.left=Math.max(0,Math.round(t.left))+'px';
-  bar.style.right=Math.max(0,Math.round(iw-t.right))+'px';
-  /* 手机端：底部导航占了底部，横条压在导航之上 */
-  bar.style.bottom=(sb.getBoundingClientRect().top>ih/2)?Math.max(0,Math.round(ih-sb.getBoundingClientRect().top))+'px':'0px';
-}
-function hbarUpdate(){
-  var bar=document.getElementById('hbar');if(!bar)return;
-  var list=document.querySelectorAll('.tbl-scroll');
-  var ih=window.innerHeight,best=null,bestScore=0;
-  for(var i=0;i<list.length;i++){
-    var sc=list[i];
-    if(sc.closest('.split-left'))continue;             /* 分表左侧固定区不参与底部滚动条 */
-    if(sc.scrollWidth-sc.clientWidth<=2)continue;      /* 无横向溢出的表不参与 */
-    var r=sc.getBoundingClientRect();
-    var vis=Math.min(r.bottom,ih)-Math.max(r.top,0);
-    if(vis<=0)continue;                                 /* 不在视口内的表不参与 */
-    var score=vis+(sc===HBAR_T?20:0);                   /* 优先保持当前目标，避免跳动 */
-    if(score>bestScore){bestScore=score;best=sc;}
-  }
-  HBAR_T=best;
-  if(!best){bar.style.display='none';document.body.classList.remove('hbar-on');return;}
-  hbarLayout(best);
-  var inner=bar.firstElementChild;
-  if(inner&&inner.style.width!==best.scrollWidth+'px')inner.style.width=best.scrollWidth+'px';
-  bar.style.display='block';
-  document.body.classList.add('hbar-on');
-  /* 用户正在拖底部滚动条时绝不反向回写，避免两个滚动条互相拉扯造成卡顿 */
-  if(!HBAR_DRAG&&!HBAR_LOCK&&Math.abs(bar.scrollLeft-best.scrollLeft)>1)bar.scrollLeft=best.scrollLeft;
-}
-function hbarSync(){if(HBAR_RAF)return;HBAR_RAF=requestAnimationFrame(function(){HBAR_RAF=0;hbarUpdate();});}
-(function hbarBind(){
-  var bar=document.getElementById('hbar');if(!bar)return;
-  bar.addEventListener('scroll',function(){
-    if(HBAR_LOCK||!HBAR_T)return;
-    HBAR_LOCK=true;clearTimeout(HBAR_LOCK_T);HBAR_T.scrollLeft=bar.scrollLeft;
-    HBAR_LOCK_T=setTimeout(function(){HBAR_LOCK=false;hbarSync();},120);
-  });
-  ['pointerdown','mousedown','touchstart'].forEach(function(ev){bar.addEventListener(ev,function(){HBAR_DRAG=true;clearTimeout(HBAR_LOCK_T);},{passive:true});});
-  ['pointerup','pointercancel','mouseup','touchend','touchcancel'].forEach(function(ev){bar.addEventListener(ev,function(){setTimeout(function(){HBAR_DRAG=false;},150);},{passive:true});});
-  window.addEventListener('scroll',hbarSync,true);   /* 捕获阶段：页面竖向滚动与表内横向滚动都能收到 */
-  window.addEventListener('resize',hbarSync);
-  /* 只盯内容区（表格重绘的地方），不再监听整棵文档树，减少每次 DOM 变动带来的回调开销 */
-  var host=document.getElementById('content')||document.body;
-  new MutationObserver(hbarSync).observe(host,{childList:true,subtree:true});
-  hbarSync();
-})();
 /* 左右分表竖向滚动同步：左/右容器各自竖向滚动（表头钉住），scrollTop 互相跟随保证左右行永远对齐 */
 (function splitVSync(){
   document.addEventListener('scroll',function(e){
@@ -7652,11 +7600,19 @@ function drawProd(){
   var rows=prodArchiveSort(filterProd());
   var zx=rows.filter(function(p){return p.cat!=='OEM';});
   var oe=rows.filter(function(p){return p.cat==='OEM';});
-  document.getElementById('prodTbl').innerHTML=
-    '<div class="card" style="margin-bottom:14px"><div class="card-hd"><h3><span class="hd-ic">💊</span>自销产品</h3><div class="sp"><span class="tag">共 '+zx.length+' 个</span></div></div><div class="card-bd">'
-    +smartTableHTML('prod',prodColsS('自销'),zx,prodActHTML,drawProd)+'</div></div>'
-   +'<div class="card"><div class="card-hd"><h3><span class="hd-ic">🌐</span>OEM产品</h3><div class="sp"><span class="tag">共 '+oe.length+' 个</span></div></div><div class="card-bd">'
-    +smartTableHTML('prodoem',prodColsS('OEM'),oe,prodActHTML,drawProd)+'</div></div>';
+  /* 页签切换：自销 / OEM 各一张表（列不同：自销已删客户分类/代理商/客户名称/销售合同/合同到期），
+     同屏只有一张表 → 表格可占满屏幕，筛选状态按 mod 独立 */
+  var cat=(viewState.prodTab==='OEM')?'OEM':'自销';
+  var list=cat==='OEM'?oe:zx;
+  var h='<div class="tabs" style="margin-bottom:12px">'
+    +'<span data-t="自销" class="'+(cat!=='OEM'?'on':'')+'">自销产品 '+zx.length+'</span>'
+    +'<span data-t="OEM" class="'+(cat==='OEM'?'on':'')+'">OEM产品 '+oe.length+'</span></div>'
+    +'<div class="card"><div class="card-bd">'
+    +smartTableHTML(cat==='OEM'?'prodoem':'prod',prodColsS(cat),list,prodActHTML,drawProd)
+    +'</div></div>';
+  document.getElementById('prodTbl').innerHTML=h;
+  var spans=document.querySelectorAll('#prodTbl .tabs span');
+  for(var i=0;i<spans.length;i++)(function(sp){sp.onclick=function(){viewState.prodTab=sp.dataset.t;drawProd();};})(spans[i]);
 }
 function exportProd(){
   var all=filterProd();
