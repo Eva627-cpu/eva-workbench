@@ -896,7 +896,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207u',_verChecking=false;
+var APP_VER='20261207v',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -4300,7 +4300,6 @@ function drawOrder(){
   document.getElementById('orderTbl').innerHTML=smartTableSplitHTML('order',orderCols(),rows,function(r){
     var btns='<button class="btn sm" onclick="openOrderForm(\''+r.id+'\')">编辑</button>';
     btns+='<button class="btn sm" onclick="openWrForm(\''+r.no+'\')">纪要</button>';
-    if(orderShipped(r.no)<orderNeed(r))btns+='<button class="btn sm" onclick="openShipForm(null,\''+r.no+'\')">发货</button>';
     btns+='<button class="btn sm" onclick="openPayForm(null,\''+r.no+'\')">记回款</button>';
     btns+='<button class="btn sm" onclick="openMatchPanel(\'order\',\''+r.no+'\')">匹配回款</button>';
     btns+='<button class="btn sm dgr" onclick="delOrder(\''+r.id+'\')">删除</button>';
