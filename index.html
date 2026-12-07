@@ -145,6 +145,18 @@ tbody tr.grp-last td{border-bottom:0}
   .split-left{max-width:100vw}
   .split-left .tbl-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 }
+/* 明细表竖向滚动：表头（名头）钉住不动，只有数据行在表内上下滚动（全平台统一） */
+.tbl-scroll{overflow-x:auto;overflow-y:auto;max-height:calc(100vh - 252px)}
+.tbl-scroll th{position:sticky;top:0;z-index:3}
+.tbl-scroll th.stk{z-index:5}
+/* 左右分表（销售订单）：左右容器各自竖向滚动，scrollTop 由 JS 同步保持左右行对齐 */
+.split-left .tbl-scroll{overflow-x:hidden;overflow-y:auto;max-height:calc(100vh - 252px)}
+.split-right .tbl-scroll{overflow-y:auto;max-height:calc(100vh - 252px)}
+@media(max-width:560px){
+  .tbl-scroll{max-height:calc(100vh - 238px)}
+  .split-left .tbl-scroll{overflow-x:auto;max-height:calc(100vh - 238px)}
+  .split-right .tbl-scroll{max-height:calc(100vh - 238px)}
+}
 /* ================= 苹果风增强：马卡龙渐变 / 毛玻璃 / 圆角 / 移动端 ================= */
 html,body{max-width:100%;overflow-x:hidden}
 body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro SC","SF Pro Text","PingFang SC","Helvetica Neue","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#fdf2e3 0%,#faf3ec 46%,#f6efe5 100%);background-attachment:fixed;-webkit-font-smoothing:antialiased}
@@ -186,6 +198,8 @@ tbody tr.z2:hover td{background:var(--accent-hv)}
 tfoot td{background:#fff}
 /* 明细表横向滚动冻结左侧核心列：序号(left 0, 32px) → 各 stk 列按声明顺序依次冻结（left 由 JS 按 32px+前面冻结列宽累计），背景沿用行底色规则 */
 .tbl-scroll th.stk,.tbl-scroll td.stk{position:sticky;z-index:3;overflow:hidden;text-overflow:clip;white-space:nowrap}
+/* 表头钉住后：冻结列表头要压过普通表头（横向滑动时）与滚动数据行（竖向滑动时） */
+.tbl-scroll th.stk{z-index:5}
 .tbl-scroll td.stk{z-index:2}
 .tbl-scroll th.stk-seq,.tbl-scroll td.stk-seq{left:0;min-width:32px}
 .tbl-scroll th.stk-1,.tbl-scroll td.stk-1{left:32px}
@@ -859,7 +873,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207p',_verChecking=false;
+var APP_VER='20261207q',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1545,6 +1559,18 @@ function hbarSync(){if(HBAR_RAF)return;HBAR_RAF=requestAnimationFrame(function()
   var host=document.getElementById('content')||document.body;
   new MutationObserver(hbarSync).observe(host,{childList:true,subtree:true});
   hbarSync();
+})();
+/* 左右分表竖向滚动同步：左/右容器各自竖向滚动（表头钉住），scrollTop 互相跟随保证左右行永远对齐 */
+(function splitVSync(){
+  document.addEventListener('scroll',function(e){
+    var t=e.target;
+    if(!t||!t.classList||!t.classList.contains('tbl-scroll'))return;
+    var s=t.closest('.split-tbl');if(!s)return;
+    var ls=s.querySelectorAll('.tbl-scroll');
+    for(var i=0;i<ls.length;i++){
+      if(ls[i]!==t&&ls[i].scrollTop!==t.scrollTop)ls[i].scrollTop=t.scrollTop;
+    }
+  },true);
 })();
 function colFltPos(dv,btn){
   var r=btn.getBoundingClientRect();
@@ -7587,8 +7613,8 @@ function filterProd(){
   if(q)rows=rows.filter(function(x){return (x.name+x.brand+x.spec+(x.cat||'')+(x.agent||'')+(x.custName||'')).indexOf(q)>=0;});
   return rows;
 }
-function prodColsS(){
-  return [
+function prodColsS(cat){
+  var cols=[
     {key:'cat',label:'产品分类',stk:true,w:44,fmt:function(r){return prodCatTag(r.cat);}},
     {key:'name',label:'产品名称',stk:true,w:96},
     {key:'spec',label:'规格',stk:true,w:74},
@@ -7605,6 +7631,12 @@ function prodColsS(){
     {key:'docMaterial',label:'产品资料',fmt:function(r){return prodDocCell(r,'material');}},
     {key:'contractEnd',label:'合同到期',fmt:function(r){return prodExpCell(r);}}
   ];
+  /* 自销列表：客户分类/代理商/客户名称/销售合同/合同到期列删除；OEM 列表保留全部（含挂网价格） */
+  if(cat==='自销'){
+    var drop={custCat:1,agent:1,custName:1,docContract:1,contractEnd:1};
+    cols=cols.filter(function(c){return !drop[c.key];});
+  }
+  return cols;
 }
 /* 产品档案统一排序（列表与导出同源）：产品分类（自销→OEM）→ 客户分类（省总→大包商→零散）→ 代理商首字母 → 产品名称首字母 → 规格数字小到大 */
 function prodArchiveSort(rows){
@@ -7618,10 +7650,20 @@ function prodArchiveSort(rows){
 }
 function drawProd(){
   var rows=prodArchiveSort(filterProd());
-  document.getElementById('prodTbl').innerHTML=smartTableHTML('prod',prodColsS(),rows,prodActHTML,drawProd);
+  var zx=rows.filter(function(p){return p.cat!=='OEM';});
+  var oe=rows.filter(function(p){return p.cat==='OEM';});
+  document.getElementById('prodTbl').innerHTML=
+    '<div class="card" style="margin-bottom:14px"><div class="card-hd"><h3><span class="hd-ic">💊</span>自销产品</h3><div class="sp"><span class="tag">共 '+zx.length+' 个</span></div></div><div class="card-bd">'
+    +smartTableHTML('prod',prodColsS('自销'),zx,prodActHTML,drawProd)+'</div></div>'
+   +'<div class="card"><div class="card-hd"><h3><span class="hd-ic">🌐</span>OEM产品</h3><div class="sp"><span class="tag">共 '+oe.length+' 个</span></div></div><div class="card-bd">'
+    +smartTableHTML('prodoem',prodColsS('OEM'),oe,prodActHTML,drawProd)+'</div></div>';
 }
 function exportProd(){
-  var rows=prodArchiveSort(smartFiltered('prod',prodColsS(),filterProd())),out=[];
+  var all=filterProd();
+  /* 导出与列表同源：自销/OEM 两段各自套用各自列表的列筛选状态 */
+  var zx=smartFiltered('prod',prodColsS('自销'),all.filter(function(p){return p.cat!=='OEM';}));
+  var oe=smartFiltered('prodoem',prodColsS('OEM'),all.filter(function(p){return p.cat==='OEM';}));
+  var rows=prodArchiveSort(zx.concat(oe)),out=[];
   for(var i=0;i<rows.length;i++){
     var p=rows[i];
     out.push({seq:i+1,cat:p.cat||'',name:p.name||'',spec:p.spec||'',approveNo:p.approveNo||'',custCat:p.custCat||'',agent:p.agent||'',custName:p.custName||'',brand:p.brand||'',basePrice:prodPrice(p,'basePrice'),supplyPrice:prodPrice(p,'supplyPrice'),invoicePrice:prodPrice(p,'invoicePrice'),netPrice:prodPrice(p,'netPrice'),
