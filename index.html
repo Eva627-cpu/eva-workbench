@@ -896,7 +896,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261208a',_verChecking=false;
+var APP_VER='20261208b',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1969,7 +1969,7 @@ function obPageHTML(r,rows,pi,pn,sub,total){
     +'<table class="ob-tbl"><colgroup>'
     +'<col style="width:12.5%"><col style="width:13.5%"><col style="width:10%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:4.5%">'
     +'<col style="width:6.5%"><col style="width:7.5%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:8%">'
-    +'</colgroup><thead><tr><th>药品通用名称</th><th>批准文号</th><th>规格</th><th>件装量</th><th>剂型</th><th>单位</th><th>数量</th><th>单价</th><th class="r">金额</th><th>批号</th><th>生产日期</th><th>有效期至</th></tr></thead><tbody>';
+    +'</colgroup><thead><tr><th>药品通用名称</th><th>批准文号</th><th>规格</th><th>件装量</th><th>剂型</th><th>单位</th><th>数量</th><th>单价</th><th>金额</th><th>批号</th><th>生产日期</th><th>有效期至</th></tr></thead><tbody>';
   for(var i=0;i<OB_PPAGE;i++){
     var row=rows[pi*OB_PPAGE+i];
     if(row&&row.name){
@@ -2236,6 +2236,7 @@ function obSaveRec(silent){
   if(OB.id){for(var i=0;i<db.outbounds.length;i++)if(db.outbounds[i].id===OB.id)rec=db.outbounds[i];}
   if(!rec){OB.id=uid();rec={id:OB.id};db.outbounds.push(rec);}
   for(var k in OB)if(OB.hasOwnProperty(k))rec[k]=OB[k];
+  if(!silent&&rec.srcNo)rec.obManual=true;   /* 手动保存过的自动单：标记后不再被销售订单重存覆盖 */
   touch(rec);save();
   if(!silent){alert('出库单已保存（单号 '+OB.no+'）');render();}
   return true;
@@ -2332,6 +2333,7 @@ function obAutoFromOrders(orderNo){
   /* ---- 正数出库单：实际盒数 × 开票价（如十赠一即 11 盒带金额） ---- */
   var rec=null;
   for(var k2=0;k2<(db.outbounds||[]).length;k2++){var x=db.outbounds[k2];if(x.srcNo===orderNo&&(x.pair||'pos')==='pos')rec=x;}
+  if(rec&&rec.obManual)return;   /* 用户已手动改过这张自动单：不覆盖人工修改（整单含赠品负单都不动） */
   if(!rec){rec={id:uid(),srcNo:orderNo,no:obNextNo()};db.outbounds.push(rec);}
   obFillAuto(rec,o1,cust,rows);
   /* ---- 负数出库单（差价）：带赠品订单自动生成，单号顺延；数量=赠品数负值，名称加（差价）；
