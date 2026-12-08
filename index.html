@@ -896,7 +896,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261207v',_verChecking=false;
+var APP_VER='20261208a',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1994,6 +1994,39 @@ function obPageHTML(r,rows,pi,pn,sub,total){
   return h;
 }
 /* 出库单按产品档案补齐空字段：单据生成后才补录的批准文号/规格/剂型/件装量自动带出，不覆盖已填值 */
+/* 有效期至 = 生产日期 + 3 年 - 1 天（如 20261021 → 20291020）；支持 yyyy-mm-dd / yyyymmdd，输出 8 位 */
+function obExpireFromProd(pd){
+  var s=String(pd||'').replace(/-/g,'');
+  if(!/^\d{8}$/.test(s))return '';
+  var y=+s.slice(0,4),m=+s.slice(4,6),d=+s.slice(6,8);
+  var dt=new Date(y+3,m-1,d-1);   /* JS Date 自动处理跨月/闰年 */
+  return ''+dt.getFullYear()+p2(dt.getMonth()+1)+p2(dt.getDate());
+}
+/* 反向：生产日期 = 有效期至 - 3 年 + 1 天（库存只有有效期、没录生产日期时用） */
+function obProdFromExp(ex){
+  var s=String(ex||'').replace(/-/g,'');
+  if(!/^\d{8}$/.test(s))return '';
+  var y=+s.slice(0,4),m=+s.slice(4,6),d=+s.slice(6,8);
+  var dt=new Date(y-3,m-1,d+1);
+  return ''+dt.getFullYear()+p2(dt.getMonth()+1)+p2(dt.getDate());
+}
+/* 按 pid+批号从销售库存取批次日期：只填空不覆盖；库存哪个日期有就从哪个日期推另一个，
+   18/24 个月效期品种以库存实际有效期为准，不被 3 年规则打回 */
+function obFillRowDates(row,reset){
+  if(!row)return;
+  if(reset){row.prodDate='';row.expire='';}
+  if(!row.pid||!row.batchNo)return;
+  for(var k=0;k<db.batches.length;k++){
+    var b=db.batches[k];
+    if(b.pid!==row.pid||b.batchNo!==row.batchNo)continue;
+    var bp=b.prodDate?String(b.prodDate).replace(/-/g,''):'';
+    var be=b.expire?String(b.expire).replace(/-/g,''):'';
+    if(!row.prodDate)row.prodDate=bp||(be?obProdFromExp(be):'');
+    if(!row.expire)row.expire=be||(row.prodDate?obExpireFromProd(row.prodDate):'');
+    break;
+  }
+  if(!row.expire&&row.prodDate)row.expire=obExpireFromProd(row.prodDate);
+}
 function obSyncProdFields(rows){
   for(var i=0;i<rows.length;i++){
     var row=rows[i];if(!row)continue;
@@ -2005,6 +2038,7 @@ function obSyncProdFields(rows){
     if(!String(row.spec||'').trim())row.spec=p.spec||'';
     if(!String(row.dosage||'').trim())row.dosage=p.dosage||'';
     if(!String(row.pack||'').trim())row.pack=p.perBox||prodPerBox(p)||'';
+    obFillRowDates(row,false);
   }
 }
 function obPagesHTML(r){
@@ -2181,25 +2215,8 @@ function obRowBatch(i,v){
   if(inputs[9])inputs[9].value=r.prodDate||'';
   if(inputs[10])inputs[10].value=r.expire||'';
 }
-/* 有效期至 = 生产日期 + 3 年 - 1 天（如 20261021 → 20291020）；支持 yyyy-mm-dd / yyyymmdd，输出 8 位 */
-function obExpireFromProd(pd){
-  var s=String(pd||'').replace(/-/g,'');
-  if(!/^\d{8}$/.test(s))return '';
-  var y=+s.slice(0,4),m=+s.slice(4,6),d=+s.slice(6,8);
-  var dt=new Date(y+3,m-1,d-1);   /* JS Date 自动处理跨月/闰年 */
-  return ''+dt.getFullYear()+p2(dt.getMonth()+1)+p2(dt.getDate());
-}
-/* 生产日期/有效期联动销售库存批次（pid+批号）：生产日期取库存，有效期按规则自动算（可手改） */
-function obFillBatchInfo(i){
-  var r=OB.rows[i];r.prodDate='';r.expire='';
-  if(!r.pid||!r.batchNo)return;
-  for(var k=0;k<db.batches.length;k++){var b=db.batches[k];
-    if(b.pid===r.pid&&b.batchNo===r.batchNo){
-      r.prodDate=b.prodDate?String(b.prodDate).replace(/-/g,''):'';
-      r.expire=obExpireFromProd(r.prodDate);
-      break;
-    }}
-}
+/* 生产日期/有效期联动销售库存批次（pid+批号）：任一方有值即可带出另一方，可手改 */
+function obFillBatchInfo(i){obFillRowDates(OB.rows[i],true);}
 /* 手动改生产日期 → 有效期自动重算（用户仍可直接改有效期覆盖） */
 function obRowProdDate(i,v){
   OB.rows[i].prodDate=String(v||'').replace(/-/g,'');
@@ -2286,14 +2303,7 @@ function obRowFromOrder(o){
   r.qty=(Number(o.qtyUnits)||Number(o.qtyBoxes)||0)>0?(Number(o.qtyUnits)||Number(o.qtyBoxes)):'';
   r.price=(Number(o.invoicePrice)||0)?Number(o.invoicePrice):'';
   r.batchNo=o.batchNo||'';
-  if(r.pid&&r.batchNo){
-    for(var k=0;k<db.batches.length;k++){var b=db.batches[k];
-      if(b.pid===r.pid&&b.batchNo===r.batchNo){
-        r.prodDate=b.prodDate?String(b.prodDate).replace(/-/g,''):'';
-        r.expire=obExpireFromProd(r.prodDate);   /* 有效期=生产日期+3年-1天 */
-        break;
-      }}
-  }
+  obFillRowDates(r,true);   /* 库存批次有生产日期或有效期任一即可双向带出 */
   return r;
 }
 var OB_AUTO_FROM='2026-12-05';   /* 发货日期在此（含）之后的销售订单才自动生成出库单，补录旧单不生成 */
