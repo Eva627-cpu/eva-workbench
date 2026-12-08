@@ -896,7 +896,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261208b',_verChecking=false;
+var APP_VER='20261208c',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2377,26 +2377,77 @@ function obPairOf(r){   /* 同一订单的正/负配对单 */
   }
   return null;
 }
-/* ---- 导出 Excel（.xls，24cm×14cm）：直接复用工作台打印预览的同一套 HTML + 同款样式 ----
-   以前导出另维护一套 obExcelPageHTML，格式与屏幕预览会漂移；现在导出=obPagesHTML，
-   内嵌样式与工作台 .ob-* 完全一致，保证「导出明细 = 屏幕所见」 */
+/* ---- 导出 Excel（.xls，24cm×14cm）：Excel/WPS 专用渲染 ----
+   Excel 的 HTML 引擎不认浏览器的 flex/grid、百分比 colgroup、table-layout:fixed，
+   之前直接复用预览 HTML 导致：列宽随内容乱缩、合并单元格错位。这里改用：
+   单一表格 + 固定像素列宽(col width) + 每个单元格内联样式 + 真 colspan 合并，
+   版式与预览一致（标题居中 / 信息两行 / 12 列明细 / 表尾合并 / 落款）。 */
 var OB_XLS_STYLE='@page{size:24cm 14cm;margin:0}'
- +'body{margin:0;font-family:\'Songti SC\',\'STSong\',\'SimSun\',serif;color:#000}'
- +'.ob-page{width:24cm;height:13.9cm;background:#fff;color:#000;font-family:\'Songti SC\',\'STSong\',\'SimSun\',serif;'
- +'padding:5mm 7mm;box-sizing:border-box;display:flex;flex-direction:column;page-break-after:always}'
- +'.ob-page:last-child{page-break-after:auto}'
- +'.ob-title{font-size:16pt;font-weight:700;text-align:center;letter-spacing:2px;white-space:nowrap}'
- +'.ob-info{display:grid;grid-template-columns:1fr auto auto;gap:2px 20px;font-size:9.5pt;margin:4px 0 3px}'
- +'.ob-tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt;flex:1 1 auto}'
- +'.ob-tbl th,.ob-tbl td{border:1px solid #000;padding:1.5px 3px;text-align:center;word-break:break-all;font-weight:400}'
- +'.ob-tbl th{font-weight:600;padding:3px 2px;background:#fff}'
- +'.ob-tbl td.l,.ob-tbl th.l{text-align:left}'
- +'.ob-tbl tfoot td{padding:3px}'
- +'.ob-foot{margin-top:auto;font-size:9.5pt;line-height:1.55;padding-top:4px}'
- +'.ob-foot .frow{display:flex;gap:26px;flex-wrap:nowrap;white-space:nowrap;justify-content:space-between}'
- +'.ob-foot .flast{display:flex;justify-content:space-between;white-space:nowrap}'
- +'.ob-tbl td.r,.ob-tbl th.r{text-align:right}';
-function obExcelPagesHTML(r){return obPagesHTML(r);}
+ +'body{margin:0;font-family:\'Songti SC\',\'SimSun\',serif;color:#000}';
+var OB_XW=[107,115,85,47,47,38,55,64,77,77,77,68];   /* 12 列固定像素宽，合计约 857px（24cm 扣左右 7mm 边距） */
+/* Excel 单元格：colspan 合并、对齐、边框、字号全部内联（Excel 不读 class 选择器） */
+function obXc(txt,colspan,align,bold,fs,border){
+  var st='font-family:\'Songti SC\',\'SimSun\',serif;font-size:'+(fs||9)+'pt;'
+       +'text-align:'+(align||'center')+';vertical-align:middle;'
+       +(bold?'font-weight:bold;':'')
+       +(border===false?'border:0;':'border:1px solid #000;')
+       +'padding:2px 3px;white-space:normal;';
+  return '<td'+(colspan>1?' colspan="'+colspan+'"':'')+' style="'+st+'">'+txt+'</td>';
+}
+function obXlsPageHTML(r,rows,pi,pn,sub,total,brk){
+  var st=r.staff||{},W=OB_XW,h='';
+  h+='<table cellspacing="0" cellpadding="0" width="857" style="border-collapse:collapse;width:857px;'+(brk?'page-break-after:always;':'')+'"><colgroup>';
+  for(var c=0;c<12;c++)h+='<col width="'+W[c]+'" style="width:'+(W[c]*0.75).toFixed(2)+'pt;mso-width-source:userset;mso-width-alt:'+Math.round(W[c]*20)+';">';
+  h+='</colgroup><tbody>';
+  /* 标题：居中 */
+  h+='<tr><td colspan="12" style="border:0;text-align:center;font-size:16pt;font-weight:bold;font-family:\'Songti SC\',\'SimSun\',serif;padding:2px">'+esc(OB_COMPANY)+'产品出库单（随货同行单）</td></tr>';
+  /* 信息区两行：colspan 合并、无边框 */
+  h+='<tr>'+obXc('收货单位：'+esc(r.custName||''),5,'left',false,9.5,false)
+     +obXc('发货日期：'+esc(r.shipDate||''),4,'left',false,9.5,false)
+     +obXc('单号：'+esc(r.no||''),3,'right',false,9.5,false)+'</tr>';
+  h+='<tr>'+obXc('收货地址：'+esc(r.addr||''),5,'left',false,9.5,false)
+     +obXc('',4,'left',false,9.5,false)
+     +obXc('销售日期：'+esc(r.saleDate||''),3,'right',false,9.5,false)+'</tr>';
+  /* 表头 12 列，居中 */
+  var heads=['药品通用名称','批准文号','规格','件装量','剂型','单位','数量','单价','金额','批号','生产日期','有效期至'],th='';
+  for(var i2=0;i2<12;i2++)th+=obXc(heads[i2],1,'center',true,9,true);
+  h+='<tr>'+th+'</tr>';
+  /* 12 行明细（不足补空行，金额列靠右、其余居中） */
+  for(var i=0;i<OB_PPAGE;i++){
+    var row=rows[pi*OB_PPAGE+i],td='';
+    if(row&&row.name){
+      var amt=obAmtOf(row);
+      var vals=[esc(row.name),esc(row.approveNo||''),esc(row.spec||''),esc(row.pack||''),esc(row.dosage||''),esc(row.unit||'盒'),esc(row.qty||''),(Number(row.price)?fmtM(Number(row.price)):''),(amt?fmtM(amt):''),esc(row.batchNo||''),esc(row.prodDate||''),esc(row.expire||'')];
+      for(var c2=0;c2<12;c2++)td+=obXc(vals[c2],1,c2===8?'right':'center',false,9,true);
+    }else for(var c3=0;c3<12;c3++)td+=obXc('&nbsp;',1,'center',false,9,true);
+    h+='<tr>'+td+'</tr>';
+  }
+  /* 表尾合并：金额大写(6) / 总计(3) / 本页小计(2) / 小计金额(1) */
+  h+='<tr>'+obXc('金额合计大写：'+numCNY(total),6,'left',false,9,true)
+     +obXc('总计：'+(total?fmtM(total):'0.000')+' 元',3,'left',false,9,true)
+     +obXc('本页小计',2,'center',false,9,true)
+     +obXc((sub?fmtM(sub):''),1,'right',false,9,true)+'</tr>';
+  /* 落款：无边框、colspan 合并 */
+  h+='<tr>'+obXc('销售员 '+esc(st.sale||''),3,'left',false,9.5,false)
+     +obXc('开票员 '+esc(st.ticket||''),3,'left',false,9.5,false)
+     +obXc('发货员 '+esc(st.shipper||''),3,'left',false,9.5,false)
+     +obXc('复核员 '+esc(st.check||''),3,'right',false,9.5,false)+'</tr>';
+  h+='<tr>'+obXc('生产企业（上市许可持有人）：'+esc(OB_COMPANY),12,'left',false,9.5,false)+'</tr>';
+  h+='<tr>'+obXc('地址：'+esc(OB_ADDR),7,'left',false,9.5,false)+obXc('电话：'+esc(OB_TEL),5,'right',false,9.5,false)+'</tr>';
+  h+='<tr>'+obXc('药品特殊药品：非质量问题概不退换！',7,'left',false,9.5,false)+obXc('此单为公司出库专用票据　第'+(pi+1)+'页 共'+pn+'页',5,'right',false,9.5,false)+'</tr>';
+  return h+'</tbody></table>';
+}
+function obExcelPagesHTML(r){
+  obSyncProdFields(r.rows||[]);
+  var rows=(r.rows||[]).filter(function(x){return x&&x.name;});
+  var total=obTotalOf(r),pn=Math.max(1,Math.ceil(rows.length/OB_PPAGE)),h='';
+  for(var p=0;p<pn;p++){
+    var sub=0;
+    for(var i=p*OB_PPAGE;i<Math.min((p+1)*OB_PPAGE,rows.length);i++)sub+=obAmtOf(rows[i]);
+    h+=obXlsPageHTML(r,rows,p,pn,Math.round(sub*1000)/1000,total,p<pn-1);
+  }
+  return h;
+}
 function obExportExcel(rec){
   var r=rec||null;
   if(!r){if(!obSaveRec(true))return;r=OB;}
