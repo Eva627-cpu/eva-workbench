@@ -579,15 +579,15 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .ob-prev{overflow:auto}
 .ob-prev .ob-page{box-shadow:var(--shadow);margin:0 auto 14px}
 #wdBody .ob-page{box-shadow:none;margin:0;min-height:0;width:24cm;transform-origin:top left}
-.ob-page{width:24cm;min-height:13.8cm;background:#fff;color:#000;font-family:'Songti SC','STSong','SimSun',serif;padding:5mm 7mm;box-sizing:border-box;display:flex;flex-direction:column}
-.ob-title{font-size:16pt;font-weight:700;text-align:center;letter-spacing:2px;white-space:nowrap}
-.ob-info{display:grid;grid-template-columns:1fr auto auto;gap:2px 20px;font-size:9.5pt;margin:4px 0 3px}
-.ob-tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt;flex:1 1 auto}
+.ob-page{width:24cm;min-height:13.8cm;background:#fff;color:#000;font-family:'SimSun','宋体',serif;padding:5mm 7mm;box-sizing:border-box;display:flex;flex-direction:column}
+.ob-title{font-size:18pt;font-weight:700;text-align:center;letter-spacing:2px;white-space:nowrap;font-family:'SimHei','黑体',sans-serif}
+.ob-info{display:grid;grid-template-columns:1fr auto auto;gap:2px 20px;font-size:10pt;margin:4px 0 3px}
+.ob-tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10pt;flex:1 1 auto}
 .ob-tbl th,.ob-tbl td{border:1px solid #000;padding:1.5px 3px;text-align:center;word-break:break-all;font-weight:400}
 .ob-tbl th{font-weight:600;padding:3px 2px;background:#fff}
 .ob-tbl td.l,.ob-tbl th.l{text-align:left}
 .ob-tbl tfoot td{padding:3px}
-.ob-foot{margin-top:auto;font-size:9.5pt;line-height:1.55;padding-top:4px}
+.ob-foot{margin-top:auto;font-size:10pt;line-height:1.55;padding-top:4px}
 .ob-foot .frow{display:flex;gap:26px;flex-wrap:nowrap;white-space:nowrap;justify-content:space-between}
 .ob-foot .flast{display:flex;justify-content:space-between;white-space:nowrap}
 .ob-tbl td.r,.ob-tbl th.r{text-align:right}
@@ -896,7 +896,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261208c',_verChecking=false;
+var APP_VER='20261209a',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1901,7 +1901,7 @@ function curPayYm(){
    批号 = 销售订单(该产品最近一笔带批号订单)；生产日期/有效期 = 销售库存批次(pid+批号)；
    数量手填整数；金额 = 数量×单价（3 位小数）；多页自动分页单号不变页码区分；
    本页小计 = 当页合计；总计 = 同一单号总金额；所有联动值可手动修改删除。 */
-var OB_PPAGE=12;   /* 每页明细行数（不足补空行占位，与纸质版式一致） */
+var OB_PPAGE=9;    /* 每页明细行数（18 行版式：1 标题 / 2-3 信息 / 4 表头 / 5-13 明细 / 14 合计 / 15-18 落款） */
 var OB_COMPANY='吉林省银诺克药业有限公司';
 var OB_ADDR='吉林省镇赉经济开发区幸福东路999号';
 var OB_TEL='0436-7255777';
@@ -2382,59 +2382,67 @@ function obPairOf(r){   /* 同一订单的正/负配对单 */
    之前直接复用预览 HTML 导致：列宽随内容乱缩、合并单元格错位。这里改用：
    单一表格 + 固定像素列宽(col width) + 每个单元格内联样式 + 真 colspan 合并，
    版式与预览一致（标题居中 / 信息两行 / 12 列明细 / 表尾合并 / 落款）。 */
+/* Excel 导出 .xls（24cm×14cm）：版式按用户模板精确定制
+   列宽取用户在 Excel 读取的「列宽」（字符单位），按 Excel 标准换算 px=char*7+5，
+   mso-width-alt=px*256/7（Excel 内部 1/256 字符单位）；行高 pt；合并/字体按模板；
+   批准文号、收货地址内容过长允许换行。 */
 var OB_XLS_STYLE='@page{size:24cm 14cm;margin:0}'
- +'body{margin:0;font-family:\'Songti SC\',\'SimSun\',serif;color:#000}';
-var OB_XW=[107,115,85,47,47,38,55,64,77,77,77,68];   /* 12 列固定像素宽，合计约 857px（24cm 扣左右 7mm 边距） */
-/* Excel 单元格：colspan 合并、对齐、边框、字号全部内联（Excel 不读 class 选择器） */
-function obXc(txt,colspan,align,bold,fs,border){
-  var st='font-family:\'Songti SC\',\'SimSun\',serif;font-size:'+(fs||9)+'pt;'
+ +'body{margin:0;font-family:\'SimSun\',\'宋体\',serif;color:#000}';
+var OB_XCW=[13.75,9.38,10.00,5.12,4.62,3.38,6.25,6.75,9.12,7.88,7.88,8.00]; /* Excel 列宽（字符）A-L */
+/* 行高 pt：1 行 34.5 / 2-3 行 13.5 / 4-14 行 21.75 / 15-18 行 15.75（见下方各 tr） */
+/* Excel 单元格：colspan 合并、对齐、边框、字号全部内联（Excel 不读 class 选择器）。font 可指定黑体 */
+function obXc(txt,colspan,align,bold,fs,border,font){
+  var st='font-family:'+(font||"'SimSun','宋体',serif")+';font-size:'+(fs||10)+'pt;'
        +'text-align:'+(align||'center')+';vertical-align:middle;'
        +(bold?'font-weight:bold;':'')
        +(border===false?'border:0;':'border:1px solid #000;')
-       +'padding:2px 3px;white-space:normal;';
+       +'padding:1px 2px;white-space:normal;word-break:break-all;';
   return '<td'+(colspan>1?' colspan="'+colspan+'"':'')+' style="'+st+'">'+txt+'</td>';
 }
 function obXlsPageHTML(r,rows,pi,pn,sub,total,brk){
-  var st=r.staff||{},W=OB_XW,h='';
-  h+='<table cellspacing="0" cellpadding="0" width="857" style="border-collapse:collapse;width:857px;'+(brk?'page-break-after:always;':'')+'"><colgroup>';
-  for(var c=0;c<12;c++)h+='<col width="'+W[c]+'" style="width:'+(W[c]*0.75).toFixed(2)+'pt;mso-width-source:userset;mso-width-alt:'+Math.round(W[c]*20)+';">';
+  var st=r.staff||{},h='';
+  h+='<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;'+(brk?'page-break-after:always;':'')+'"><colgroup>';
+  for(var c=0;c<12;c++){
+    var px=Math.round(OB_XCW[c]*7+5);
+    h+='<col width="'+px+'" style="width:'+(px*0.75).toFixed(2)+'pt;mso-width-source:userset;mso-width-alt:'+Math.round(px*256/7)+';">';
+  }
   h+='</colgroup><tbody>';
-  /* 标题：居中 */
-  h+='<tr><td colspan="12" style="border:0;text-align:center;font-size:16pt;font-weight:bold;font-family:\'Songti SC\',\'SimSun\',serif;padding:2px">'+esc(OB_COMPANY)+'产品出库单（随货同行单）</td></tr>';
-  /* 信息区两行：colspan 合并、无边框 */
-  h+='<tr>'+obXc('收货单位：'+esc(r.custName||''),5,'left',false,9.5,false)
-     +obXc('发货日期：'+esc(r.shipDate||''),4,'left',false,9.5,false)
-     +obXc('单号：'+esc(r.no||''),3,'right',false,9.5,false)+'</tr>';
-  h+='<tr>'+obXc('收货地址：'+esc(r.addr||''),5,'left',false,9.5,false)
-     +obXc('',4,'left',false,9.5,false)
-     +obXc('销售日期：'+esc(r.saleDate||''),3,'right',false,9.5,false)+'</tr>';
-  /* 表头 12 列，居中 */
+  /* 1 行：A-L 合并，黑体 18pt 加粗 */
+  h+='<tr style="height:34.5pt"><td colspan="12" style="border:0;text-align:center;font-size:18pt;font-weight:bold;font-family:\'SimHei\',\'黑体\',sans-serif;padding:2px">'+esc(OB_COMPANY)+'产品出库单（随货同行单）</td></tr>';
+  /* 2 行：收货单位 A-D / 发货日期 E-H / I 空列占位 / 单号 J-L */
+  h+='<tr style="height:13.5pt">'+obXc('收货单位：'+esc(r.custName||''),4,'left',false,10,false)
+     +obXc('发货日期：'+esc(r.shipDate||''),4,'left',false,10,false)
+     +obXc('',1,'left',false,10,false)
+     +obXc('单号：'+esc(r.no||''),3,'right',false,10,false)+'</tr>';
+  /* 3 行：收货地址 A-I / 销售日期 J-L */
+  h+='<tr style="height:13.5pt">'+obXc('收货地址：'+esc(r.addr||''),9,'left',false,10,false)
+     +obXc('销售日期：'+esc(r.saleDate||''),3,'right',false,10,false)+'</tr>';
+  /* 4 行表头 + 5-13 行明细（9 行）：21.75pt */
   var heads=['药品通用名称','批准文号','规格','件装量','剂型','单位','数量','单价','金额','批号','生产日期','有效期至'],th='';
-  for(var i2=0;i2<12;i2++)th+=obXc(heads[i2],1,'center',true,9,true);
-  h+='<tr>'+th+'</tr>';
-  /* 12 行明细（不足补空行，金额列靠右、其余居中） */
+  for(var i2=0;i2<12;i2++)th+=obXc(heads[i2],1,'center',true,10,true);
+  h+='<tr style="height:21.75pt">'+th+'</tr>';
   for(var i=0;i<OB_PPAGE;i++){
     var row=rows[pi*OB_PPAGE+i],td='';
     if(row&&row.name){
       var amt=obAmtOf(row);
       var vals=[esc(row.name),esc(row.approveNo||''),esc(row.spec||''),esc(row.pack||''),esc(row.dosage||''),esc(row.unit||'盒'),esc(row.qty||''),(Number(row.price)?fmtM(Number(row.price)):''),(amt?fmtM(amt):''),esc(row.batchNo||''),esc(row.prodDate||''),esc(row.expire||'')];
-      for(var c2=0;c2<12;c2++)td+=obXc(vals[c2],1,c2===8?'right':'center',false,9,true);
-    }else for(var c3=0;c3<12;c3++)td+=obXc('&nbsp;',1,'center',false,9,true);
-    h+='<tr>'+td+'</tr>';
+      for(var c2=0;c2<12;c2++)td+=obXc(vals[c2],1,c2===8?'right':'center',false,10,true);
+    }else for(var c3=0;c3<12;c3++)td+=obXc('&nbsp;',1,'center',false,10,true);
+    h+='<tr style="height:21.75pt">'+td+'</tr>';
   }
-  /* 表尾合并：金额大写(6) / 总计(3) / 本页小计(2) / 小计金额(1) */
-  h+='<tr>'+obXc('金额合计大写：'+numCNY(total),6,'left',false,9,true)
-     +obXc('总计：'+(total?fmtM(total):'0.000')+' 元',3,'left',false,9,true)
-     +obXc('本页小计',2,'center',false,9,true)
-     +obXc((sub?fmtM(sub):''),1,'right',false,9,true)+'</tr>';
-  /* 落款：无边框、colspan 合并 */
-  h+='<tr>'+obXc('销售员 '+esc(st.sale||''),3,'left',false,9.5,false)
-     +obXc('开票员 '+esc(st.ticket||''),3,'left',false,9.5,false)
-     +obXc('发货员 '+esc(st.shipper||''),3,'left',false,9.5,false)
-     +obXc('复核员 '+esc(st.check||''),3,'right',false,9.5,false)+'</tr>';
-  h+='<tr>'+obXc('生产企业（上市许可持有人）：'+esc(OB_COMPANY),12,'left',false,9.5,false)+'</tr>';
-  h+='<tr>'+obXc('地址：'+esc(OB_ADDR),7,'left',false,9.5,false)+obXc('电话：'+esc(OB_TEL),5,'right',false,9.5,false)+'</tr>';
-  h+='<tr>'+obXc('药品特殊药品：非质量问题概不退换！',7,'left',false,9.5,false)+obXc('此单为公司出库专用票据　第'+(pi+1)+'页 共'+pn+'页',5,'right',false,9.5,false)+'</tr>';
+  /* 14 行合计：金额大写+总计 A-I / J 空列占位 / 本页小计 K-L */
+  h+='<tr style="height:21.75pt">'
+     +obXc('金额合计大写：'+numCNY(total)+'　总计：'+(total?fmtM(total):'0.000')+' 元',9,'left',false,10,true)
+     +obXc('',1,'center',false,10,true)
+     +obXc('本页小计 '+(sub?fmtM(sub):''),2,'right',false,10,true)+'</tr>';
+  /* 15-18 行落款：15.75pt，无边框 */
+  h+='<tr style="height:15.75pt">'+obXc('销售员 '+esc(st.sale||''),3,'left',false,10,false)
+     +obXc('开票员 '+esc(st.ticket||''),3,'left',false,10,false)
+     +obXc('发货员 '+esc(st.shipper||''),3,'left',false,10,false)
+     +obXc('复核员 '+esc(st.check||''),3,'right',false,10,false)+'</tr>';
+  h+='<tr style="height:15.75pt">'+obXc('生产企业（上市许可持有人）：'+esc(OB_COMPANY),12,'left',false,10,false)+'</tr>';
+  h+='<tr style="height:15.75pt">'+obXc('地址：'+esc(OB_ADDR),7,'left',false,10,false)+obXc('电话：'+esc(OB_TEL),5,'right',false,10,false)+'</tr>';
+  h+='<tr style="height:15.75pt">'+obXc('药品特殊药品：非质量问题概不退换！',7,'left',false,10,false)+obXc('此单为公司出库专用票据　第'+(pi+1)+'页 共'+pn+'页',5,'right',false,10,false)+'</tr>';
   return h+'</tbody></table>';
 }
 function obExcelPagesHTML(r){
