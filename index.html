@@ -519,23 +519,17 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .doc-item{border:1px solid var(--line);border-radius:12px;background:#fff;padding:8px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
 .doc-item .dt-name{font-size:12.5px;line-height:1.4;word-break:break-all;max-height:2.8em;overflow:hidden}
 .doc-item .dt-meta{font-size:11px;color:var(--sub)}
-.doc-thumb{width:100%;height:106px;object-fit:cover;border-radius:8px;background:linear-gradient(100deg,#f2f2f7 30%,#e5e5ea 50%,#f2f2f7 70%);cursor:zoom-in;display:block}
-/* 缩略图加载中：中间转圈图标 + 流光骨架，明确告诉用户"正在取图"而不是空白没传上 */
-.doc-thumb.loading{
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='%23a1a1a6' stroke-width='2.4' stroke-linecap='round' stroke-dasharray='42 15'/%3E%3C/svg%3E"),linear-gradient(100deg,#f2f2f7 30%,#e5e5ea 50%,#f2f2f7 70%);
-  background-repeat:no-repeat,repeat;
-  background-size:24px 24px,220% 100%;
-  animation:docSk 1.2s ease-in-out infinite;
-  position:relative;
-}
-@keyframes docSk{
-  0%{background-position:center center,130% 0}
-  100%{background-position:center center,-30% 0}
-}
-.doc-thumb.fail{background:#f2f2f7;object-fit:contain;cursor:pointer}
-/* 图片序列号：左上角小圆标，明确图片按上传先后排列的次序 */
-.doc-thumb-wrap{position:relative}
-.doc-seq{position:absolute;top:6px;left:6px;z-index:1;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:rgba(28,28,30,.72);color:#fff;font-size:11px;line-height:19px;text-align:center;font-weight:600}
+/* 缩略图：浅色占位层在下、图片层在上。图片加载完成才淡入；失败只显示"点按重试"，
+   彻底避免浏览器默认的黑色破图占位（旧实现图片无 src 时会显示黑块） */
+.doc-thumb-wrap{position:relative;height:106px;border-radius:8px;overflow:hidden;background:#f4f4f7}
+.doc-thumb{width:100%;height:106px;object-fit:cover;border-radius:8px;cursor:zoom-in;display:block;position:relative;z-index:1;opacity:0;transition:opacity .18s;background:transparent}
+.doc-thumb.ready{opacity:1}
+.doc-thumb.fail{opacity:0;cursor:pointer}
+.doc-ph{position:absolute;inset:0;z-index:0;display:flex;align-items:center;justify-content:center;font-size:11.5px;color:#9a9aa0;letter-spacing:.5px;background:linear-gradient(100deg,#f7f7fa 30%,#ececf1 50%,#f7f7fa 70%);background-size:220% 100%;animation:docSk 1.3s ease-in-out infinite}
+.doc-ph.fail{animation:none;background:#f5f5f8;color:#b0553f;cursor:pointer}
+@keyframes docSk{0%{background-position:130% 0}100%{background-position:-30% 0}}
+/* 图片序列号：左上角小圆标，明确图片按序列号排列的次序 */
+.doc-seq{position:absolute;top:6px;left:6px;z-index:2;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:rgba(28,28,30,.72);color:#fff;font-size:11px;line-height:19px;text-align:center;font-weight:600}
 .doc-fileicon{height:106px;border-radius:8px;background:linear-gradient(160deg,var(--accent-soft),#fff);display:flex;align-items:center;justify-content:center;font-size:34px;cursor:pointer}
 /* 大图预览底部操作条：下载 / 转发（点图片任意处关闭，操作条自身不触发关闭） */
 .big-bar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:none;gap:8px;padding:8px 10px;border-radius:14px;background:rgba(28,28,30,.9);box-shadow:0 8px 26px rgba(0,0,0,.42);z-index:201}
@@ -544,7 +538,9 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .big-bar button:active{background:rgba(255,255,255,.3)}
 .big-bar .bb-main{background:var(--accent)}
 @media(max-width:900px){.big-bar{bottom:14px;padding:7px 8px}.big-bar button{padding:8px 12px;font-size:12.5px}}
-.doc-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+/* 转发 / 下载 / 删除 固定同一行：等分宽度、不换行（已去掉「查看」，点击图片即预览） */
+.doc-acts{display:flex;gap:5px;flex-wrap:nowrap;margin-top:auto}
+.doc-acts .btn{flex:1 1 0;min-width:0;padding:3px 4px;font-size:11.5px;line-height:1.45;white-space:nowrap;text-align:center}
 /* 手机端右下角语音按钮是浮动的，给资料库页面留出底部空间，避免遮住卡片最后一排按钮 */
 body[data-mod="doc"] #content{padding-bottom:82px}
 .doc-cat{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:var(--accent-soft);color:var(--accent-d);margin-right:6px;white-space:nowrap}
@@ -564,7 +560,8 @@ body[data-mod="doc"] #content{padding-bottom:82px}
   .nav-grp{flex:0 0 auto;padding:0;margin:0 3px;border-left:1px solid var(--accent-g1);height:24px;align-self:center;min-width:1px}
   .nav-grp span{display:none}
   .doc-grid{grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:8px}
-  .doc-thumb,.doc-fileicon{height:88px}
+  .doc-thumb-wrap,.doc-thumb,.doc-fileicon{height:88px}
+  .doc-acts .btn{font-size:11px;padding:3px 2px}
   .exp-tbl th,.exp-tbl td{padding:7px 4px;font-size:12.5px}
 }
 /* ---- 语音录入（说一句话 → 自动整理成表单字段） ---- */
@@ -937,7 +934,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261209j',_verChecking=false;
+var APP_VER='20261209k',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -7537,6 +7534,8 @@ var _docObjCache={};
 function docBlobUrl(d,cb){
   var key=d.gistFile||d.id;
   if(_docObjCache[key]){cb(_docObjCache[key]);return;}
+  /* 缩略图已下过这张图（data:URL 缓存）→ 直接复用，点开大图不再二次下载 */
+  if(_docTextCache[key]){_docObjCache[key]=_docTextCache[key];cb(_docObjCache[key]);return;}
   fetch(d.rawUrl||docRawUrl(d.gistFile))
     .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
     .then(function(t){
@@ -7601,6 +7600,8 @@ function docUpload(input){
                    cat:cat,form:form,name:f.name,gistFile:gname,rawUrl:docRawUrl(gname),
                    size:bytes||f.size,origSize:f.size,type:f.type||'',stored:mime||'',created:today()};
           touch(rec);list.push(rec);okc++;
+          /* 刚上传的图片：直接用本地数据生成小图存进记录，列表立即可见、其他设备也秒显 */
+          if(form==='img')docThumbPut(gname,'data:'+(mime||'image/jpeg')+';base64,'+b64,rec);
         }
         done++;setProg('正在上传 '+done+'/'+arr.length+' …');next();
       });
@@ -7679,62 +7680,121 @@ var _docThumbQ=[],_docThumbRun=0;
 /* 缩略图小图缓存（localStorage，约 10-20KB/张）：首屏原图 500KB 级 base64 解码要几秒，
    缓存后再次进入资料库可秒显；写入失败（配额满/隐私模式）静默跳过，不影响功能 */
 function docThumbGet(key){try{return localStorage.getItem('dth_'+key)||'';}catch(e){return '';}}
-function docThumbPut(key,url){
+/* 小图落库：除写 localStorage，还把 200px 小图存进该条资料记录（d.th）随台账同步，
+   实现「一台设备加载过一次，其他设备与以后打开都能立刻出图」，不再依赖慢速原图 */
+var _docThDirty=false,_docThTimer=null;
+function docThSaveSoon(){
+  _docThDirty=true;
+  if(_docThTimer)return;
+  _docThTimer=setTimeout(function(){
+    _docThTimer=null;
+    if(_docThDirty){_docThDirty=false;save();}
+  },2500);   // 汇总一次保存，避免每张图都触发云端同步
+}
+function docThumbPut(key,url,doc){
   if(!key||!url)return;
   var img=new Image();
   img.onload=function(){
     try{
-      var w=img.width,h=img.height,MAXW=260;
+      var w=img.width,h=img.height,MAXW=200;
       if(w>MAXW){h=Math.round(h*MAXW/w);w=MAXW;}
       var cv=document.createElement('canvas');cv.width=w;cv.height=h;
       cv.getContext('2d').drawImage(img,0,0,w,h);
-      var d=cv.toDataURL('image/jpeg',0.72);
-      if(d.length<60000)localStorage.setItem('dth_'+key,d);
+      var s=cv.toDataURL('image/jpeg',0.6);
+      try{if(s.length<60000)localStorage.setItem('dth_'+key,s);}catch(e){}
+      if(doc&&doc.form==='img'&&!doc.th&&s.length<22000){
+        doc.th=s;
+        docThSaveSoon();
+      }
     }catch(e){}
   };
   img.src=url;
 }
 function docThumbDrop(key){try{localStorage.removeItem('dth_'+key);}catch(e){}}
+/* 缩略图地址缓存：直接生成 data:URL 给 <img>（浏览器原生解码，比 atob+Uint8Array 快很多），
+   同时供 docBlobUrl 复用，点开大图不必二次下载 */
+var _docTextCache={};
+function docThumbSrc(d,cb){
+  var key=d.gistFile||d.id;
+  if(_docObjCache[key]){cb(_docObjCache[key]);return;}
+  if(_docTextCache[key]){cb(_docTextCache[key]);return;}
+  fetch(d.rawUrl||docRawUrl(d.gistFile),{cache:'force-cache'})
+    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
+    .then(function(t){
+      t=String(t||'').replace(/\s+$/,'');
+      if(!t)throw new Error('empty');
+      var url='data:'+(d.stored||d.type||docMimeFromName(d.name))+';base64,'+t;
+      _docTextCache[key]=url;
+      cb(url);
+    })
+    .catch(function(){cb(null);});
+}
+function docThumbPh(el){var w=el&&el.parentNode;return (w&&w.querySelector)?w.querySelector('.doc-ph'):null;}
+function docThumbReady(el){
+  var ph=docThumbPh(el);
+  if(ph)ph.style.display='none';
+  el.classList.remove('fail');
+  el.classList.add('ready');
+}
+function docThumbFail(el,msg){
+  el.classList.remove('ready');
+  el.classList.add('fail');
+  var ph=docThumbPh(el);
+  if(ph){ph.style.display='';ph.classList.add('fail');ph.textContent=msg||'点按重试';}
+}
+var _DOC_THUMB_CONC=8;   // 并发 8：17 张图分批拉，明显快于原来的 3
 function docLoadThumbs(){
   var els=document.querySelectorAll('img.doc-thumb[data-doc]');
   if(!els.length)return;
+  _docThumbQ=[];   // 重新渲染后丢弃上一轮残留的队列（对应的旧节点已不在页面上）
   for(var i=0;i<els.length;i++){
     (function(el){
       var d=findDoc(el.getAttribute('data-doc'));
       el.removeAttribute('data-doc');
-      if(!d){el.classList.add('fail');return;}
+      if(!d){docThumbFail(el,'已删除');return;}
+      el.onload=function(){docThumbReady(el);};
+      el.onerror=function(){docThumbFail(el,'点按重试');el.onclick=function(){docThumbRetry(d.id,el);};};
+      el.onclick=function(){docPreviewById(d.id);};
       var key=d.gistFile||d.id,cached=docThumbGet(key);
-      if(cached){
-        el.src=cached;
-        el.onclick=function(){docPreviewById(d.id);};
-        return;
-      }
-      el.classList.add('loading');
+      if(cached){el.src=cached;return;}
       _docThumbQ.push({el:el,d:d});
     })(els[i]);
   }
   docThumbPump();
 }
 function docThumbPump(){
-  while(_docThumbRun<3&&_docThumbQ.length){
+  while(_docThumbRun<_DOC_THUMB_CONC&&_docThumbQ.length){
     (function(job){
       _docThumbRun++;
-      docBlobUrl(job.d,function(u){
+      var done=false;
+      var fin=function(u){
+        if(done)return;done=true;
         _docThumbRun--;
         var el=job.el;
         if(!el||!el.parentNode){docThumbPump();return;}
-        el.classList.remove('loading');
         if(u){
+          el.onload=function(){docThumbReady(el);};
           el.src=u;
-          el.onclick=function(){docPreviewById(job.d.id);};
-          docThumbPut(job.d.gistFile||job.d.id,u);   // 顺手生成小图缓存，下次进入秒显
+          docThumbPut(job.d.gistFile||job.d.id,u,job.d);   // 顺手生成小图缓存，下次进入秒显
         }else{
-          el.classList.add('fail');
-          el.title='加载失败，点按重试';
-          el.onclick=function(){docThumbRetry(job.d.id,this);};
+          docThumbFail(el,'点按重试');
+          el.onclick=function(){docThumbRetry(job.d.id,el);};
+          /* 自动重试：GitHub raw 偶发超时/限流，不必让用户自己点（最多补 2 次，间隔递增） */
+          var n=job.retry||0;
+          if(n<2){
+            setTimeout(function(){
+              if(el&&el.parentNode&&el.classList.contains('fail')){
+                job.retry=n+1;
+                _docThumbQ.push(job);
+                docThumbPump();
+              }
+            },1600*(n+1));
+          }
         }
         docThumbPump();
-      });
+      };
+      var to=setTimeout(function(){fin(null);},40000);   // 单张 40s 超时，避免一张卡住整队
+      docThumbSrc(job.d,function(u){clearTimeout(to);fin(u);});
     })(_docThumbQ.shift());
   }
 }
@@ -7742,13 +7802,19 @@ function docThumbRetry(id,el){
   var d=findDoc(id);
   if(!d||!el)return;
   delete _docObjCache[d.gistFile||d.id];
-  el.classList.remove('fail');
-  el.classList.add('loading');
+  delete _docTextCache[d.gistFile||d.id];
+  var ph=docThumbPh(el);
+  if(ph){ph.style.display='';ph.classList.remove('fail');ph.textContent='加载中…';}
+  el.classList.remove('fail','ready');
   el.onclick=null;
-  docBlobUrl(d,function(u){
-    el.classList.remove('loading');
-    if(u){el.src=u;el.onclick=function(){docPreviewById(id);};}
-    else{el.classList.add('fail');}
+  docThumbSrc(d,function(u){
+    if(u){
+      el.onload=function(){docThumbReady(el);};
+      el.src=u;
+      el.onclick=function(){docPreviewById(id);};
+      docThumbPut(d.gistFile||d.id,u,d);
+    }
+    else{docThumbFail(el,'点按重试');el.onclick=function(){docThumbRetry(id,el);};}
   });
 }
 function docDel(id){
@@ -7844,7 +7910,9 @@ function docShrinkTip(d){
   var o=Number(d.origSize)||0,s=Number(d.size)||0;
   return (o>s*1.05)?'（原 '+docSizeText(o)+' 已压缩）':'';
 }
-function docGridHTML(list,emptyTip,seqNum){
+/* compact=true：企业首营资料专用——图片带序列号、不显示「内容图片/大小/时间」小字、
+   不显示「查看」按钮（点图即预览），转发/下载/删除固定一行 */
+function docGridHTML(list,emptyTip,compact){
   if(!list.length)return '<div class="doc-empty">'+esc(emptyTip||'暂无资料，点击上方按钮上传')+'</div>';
   var h='<div class="doc-grid">',imgSeq=0;
   for(var i=0;i<list.length;i++){
@@ -7852,14 +7920,19 @@ function docGridHTML(list,emptyTip,seqNum){
     h+='<div class="doc-item">';
     if(d.form==='img'){
       imgSeq++;
-      h+='<div class="doc-thumb-wrap">'+(seqNum?'<span class="doc-seq">'+imgSeq+'</span>':'')
-        +'<img class="doc-thumb" data-doc="'+d.id+'" onclick="docPreviewById(\''+d.id+'\')" alt=""></div>';
+      /* 已有随台账同步的小图（d.th）→ 直接显示，不再等云端原图；没有才排队拉取 */
+      var hasTh=!!(d.th&&/^data:image\//.test(d.th));
+      h+='<div class="doc-thumb-wrap">'
+        +(compact?'<span class="doc-seq">'+imgSeq+'</span>':'')
+        +'<span class="doc-ph"'+(hasTh?' style="display:none"':'')+'>'+(hasTh?'':'加载中…')+'</span>'
+        +'<img class="doc-thumb'+(hasTh?' ready':'')+'"'+(hasTh?' src="'+d.th+'"':' data-doc="'+d.id+'"')
+        +' alt="'+esc(d.name)+'"'+(hasTh?' onclick="docPreviewById(\''+d.id+'\')"':'')+'>'
+        +'</div>';
     }
     else h+='<div class="doc-fileicon" onclick="docPreviewById(\''+d.id+'\')">'+docIcon(d)+'</div>';
     h+='<div class="dt-name" title="'+esc(d.name)+'">'+esc(d.name)+'</div>';
-    h+='<div class="dt-meta">'+docFormName(d.form)+' · '+docSizeText(d.size)+docShrinkTip(d)+' · '+esc(d.created||'')+'</div>';
+    if(!compact)h+='<div class="dt-meta">'+docFormName(d.form)+' · '+docSizeText(d.size)+docShrinkTip(d)+' · '+esc(d.created||'')+'</div>';
     h+='<div class="doc-acts">'+
-       '<button class="btn sm" onclick="docPreviewById(\''+d.id+'\')">'+docPreviewLabel(d)+'</button>'+
        '<button class="btn sm" onclick="docShareById(\''+d.id+'\')">转发</button>'+
        '<button class="btn sm" onclick="docDownloadById(\''+d.id+'\')">下载</button>'+
        '<button class="btn sm dgr" onclick="docDel(\''+d.id+'\')">删除</button>'+
@@ -8674,18 +8747,32 @@ function downDevTpl(){
   }
 }
 /* ================= 资料库（企业首营资料 + 全部产品合同/资料总览） ================= */
-/* 企业首营资料：整体图片按上传先后顺序（序列号）排列，压缩文件放最后；不再按类别分组 */
+/* 文件名开头的序号（1-营业执照 / 5-首营企业调查表 → 1 / 5）；没有数字返回 null */
+function docNameSeq(name){
+  var m=String(name||'').match(/^\s*(\d{1,3})\s*[-_．.、]/);
+  if(!m)m=String(name||'').match(/^\s*(\d{1,3})(?=\D|$)/);
+  return m?parseInt(m[1],10):null;
+}
+/* 企业首营资料：图片按文件名序号（没有序号的上传先后）排列，其他文件居中、压缩包放最后 */
 function firstDocsHTML(list){
   if(!list.length)return '<div class="doc-empty">还没有上传企业首营资料。可整套压缩包上传，也可按类别上传具体内容图片。</div>';
   var imgs=[],zips=[],others=[],i;
-  /* list 本身按 db.docs 的上传先后排列：分组时保持原顺序即为序列号顺序 */
   for(i=0;i<list.length;i++){
     var d=list[i];
     if(d.form==='zip')zips.push(d);
     else if(d.form==='img')imgs.push(d);
     else others.push(d);
   }
-  var ordered=imgs.concat(others).concat(zips);
+  /* 带序号的按序号升序在前；无序号保持上传顺序排在有序号之后（同号按上传时间） */
+  var seqImgs=[],noSeqImgs=[];
+  for(i=0;i<imgs.length;i++){
+    var n=docNameSeq(imgs[i].name);
+    if(n===null)noSeqImgs.push(imgs[i]);else seqImgs.push({d:imgs[i],n:n,t:Number(imgs[i]._t)||0});
+  }
+  seqImgs.sort(function(a,b){return a.n-b.n||a.t-b.t;});
+  var ordered=[];
+  for(i=0;i<seqImgs.length;i++)ordered.push(seqImgs[i].d);
+  ordered=ordered.concat(noSeqImgs).concat(others).concat(zips);
   return docGridHTML(ordered,'',true);
 }
 /* 全部产品资料按产品分组（产品名拼音排序） */
