@@ -533,6 +533,9 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
   100%{background-position:center center,-30% 0}
 }
 .doc-thumb.fail{background:#f2f2f7;object-fit:contain;cursor:pointer}
+/* 图片序列号：左上角小圆标，明确图片按上传先后排列的次序 */
+.doc-thumb-wrap{position:relative}
+.doc-seq{position:absolute;top:6px;left:6px;z-index:1;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:rgba(28,28,30,.72);color:#fff;font-size:11px;line-height:19px;text-align:center;font-weight:600}
 .doc-fileicon{height:106px;border-radius:8px;background:linear-gradient(160deg,var(--accent-soft),#fff);display:flex;align-items:center;justify-content:center;font-size:34px;cursor:pointer}
 /* 大图预览底部操作条：下载 / 转发（点图片任意处关闭，操作条自身不触发关闭） */
 .big-bar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:none;gap:8px;padding:8px 10px;border-radius:14px;background:rgba(28,28,30,.9);box-shadow:0 8px 26px rgba(0,0,0,.42);z-index:201}
@@ -934,7 +937,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261209h',_verChecking=false;
+var APP_VER='20261209i',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -7571,8 +7574,7 @@ function docUpload(input){
   var done=0,okc=0,fail=[];
   var p=findProd(meta.refId);
   var refLabel=(meta.scope==='prod'&&p)?prodLabel(p):'';
-  var catSel=document.getElementById('docFirstCat');
-  var cat=(meta.scope==='first')?(catSel?catSel.value:''):'';
+  var cat='';
   /* 上传进度写到「当前正在操作的那一块」：弹窗打开时写在弹窗里，否则写在资料库页面里
      （页面上与弹窗里各有一个进度条，用同一个 id 会写错位置） */
   function setProg(t){
@@ -7842,13 +7844,17 @@ function docShrinkTip(d){
   var o=Number(d.origSize)||0,s=Number(d.size)||0;
   return (o>s*1.05)?'（原 '+docSizeText(o)+' 已压缩）':'';
 }
-function docGridHTML(list,emptyTip){
+function docGridHTML(list,emptyTip,seqNum){
   if(!list.length)return '<div class="doc-empty">'+esc(emptyTip||'暂无资料，点击上方按钮上传')+'</div>';
-  var h='<div class="doc-grid">';
+  var h='<div class="doc-grid">',imgSeq=0;
   for(var i=0;i<list.length;i++){
     var d=list[i];
     h+='<div class="doc-item">';
-    if(d.form==='img')h+='<img class="doc-thumb" data-doc="'+d.id+'" onclick="docPreviewById(\''+d.id+'\')" alt="">';
+    if(d.form==='img'){
+      imgSeq++;
+      h+='<div class="doc-thumb-wrap">'+(seqNum?'<span class="doc-seq">'+imgSeq+'</span>':'')
+        +'<img class="doc-thumb" data-doc="'+d.id+'" onclick="docPreviewById(\''+d.id+'\')" alt=""></div>';
+    }
     else h+='<div class="doc-fileicon" onclick="docPreviewById(\''+d.id+'\')">'+docIcon(d)+'</div>';
     h+='<div class="dt-name" title="'+esc(d.name)+'">'+esc(d.name)+'</div>';
     h+='<div class="dt-meta">'+docFormName(d.form)+' · '+docSizeText(d.size)+docShrinkTip(d)+' · '+esc(d.created||'')+'</div>';
@@ -7862,15 +7868,19 @@ function docGridHTML(list,emptyTip){
   return h+'</div>';
 }
 /* 上传区：压缩包 / 图片 / 其他电子版文件 三个入口（对应"整套压缩包 + 具体内容图片"两种形态）
-   lead 用于在按钮前插入额外控件（如企业首营资料的「资料类别」下拉） */
-function docUpZone(scope,kind,refId,lead){
+   lead 用于在按钮前插入额外控件；btns 为数组时可指定只显示哪些按钮（如 ['file']） */
+function docUpZone(scope,kind,refId,lead,btns){
   var a='\''+scope+'\',\''+kind+'\',\''+refId+'\'';
+  var all=['zip','img','file'],show=btns||all,h='',i;
+  for(i=0;i<all.length;i++){
+    if(show.indexOf(all[i])<0)continue;
+    if(all[i]==='zip')h+='<button class="btn pri" onclick="docPick('+a+',\'zip\')">上传压缩包</button>';
+    else if(all[i]==='img')h+='<button class="btn" onclick="docPick('+a+',\'img\')">上传图片</button>';
+    else h+='<button class="btn" onclick="docPick('+a+',\'file\')">上传其他文件</button>';
+  }
   return '<div class="up-zone">'+(lead||'')
     +'<span class="up-tip">可上传：<b>整体压缩包</b>（zip/rar/7z）、<b>具体内容图片</b>（自动压缩但保持文字清晰）、其他电子版文件（PDF/Word/Excel）。支持一次选多个，单个不超过 '+DOC_MAX_MB+'MB。</span>'
-    +'<button class="btn pri" onclick="docPick('+a+',\'zip\')">上传压缩包</button>'
-    +'<button class="btn" onclick="docPick('+a+',\'img\')">上传图片</button>'
-    +'<button class="btn" onclick="docPick('+a+',\'file\')">上传其他文件</button>'
-    +'</div>';
+    +h+'</div>';
 }
 /* 资料面板复用共用的「年度明细」大弹窗（只有一个关闭按钮，适合做管理面板） */
 function openDocPanel(title,body,redraw){
@@ -8664,26 +8674,19 @@ function downDevTpl(){
   }
 }
 /* ================= 资料库（企业首营资料 + 全部产品合同/资料总览） ================= */
-function firstCatSelectHTML(){
-  var h='<select id="docFirstCat" style="padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:#fff">';
-  for(var i=0;i<DOC_FIRST_CATS.length;i++)h+='<option value="'+esc(DOC_FIRST_CATS[i])+'">'+esc(DOC_FIRST_CATS[i])+'</option>';
-  return h+'</select>';
-}
-/* 企业首营资料按类别分组展示 */
+/* 企业首营资料：整体图片按上传先后顺序（序列号）排列，压缩文件放最后；不再按类别分组 */
 function firstDocsHTML(list){
   if(!list.length)return '<div class="doc-empty">还没有上传企业首营资料。可整套压缩包上传，也可按类别上传具体内容图片。</div>';
-  var known={},h='',i,j;
-  for(i=0;i<DOC_FIRST_CATS.length;i++)known[DOC_FIRST_CATS[i]]=1;
-  for(i=0;i<DOC_FIRST_CATS.length;i++){
-    var cat=DOC_FIRST_CATS[i],sub=[];
-    for(j=0;j<list.length;j++)if((list[j].cat||'其他')===cat)sub.push(list[j]);
-    if(!sub.length)continue;
-    h+='<div style="margin-top:14px"><span class="doc-cat">'+esc(cat)+'</span><span class="doc-sub">'+sub.length+' 份</span></div>'+docGridHTML(sub,'');
+  var imgs=[],zips=[],others=[],i;
+  /* list 本身按 db.docs 的上传先后排列：分组时保持原顺序即为序列号顺序 */
+  for(i=0;i<list.length;i++){
+    var d=list[i];
+    if(d.form==='zip')zips.push(d);
+    else if(d.form==='img')imgs.push(d);
+    else others.push(d);
   }
-  var other=[];
-  for(i=0;i<list.length;i++)if(!known[list[i].cat||'其他'])other.push(list[i]);
-  if(other.length)h+='<div style="margin-top:14px"><span class="doc-cat">未分类</span><span class="doc-sub">'+other.length+' 份</span></div>'+docGridHTML(other,'');
-  return h;
+  var ordered=imgs.concat(others).concat(zips);
+  return docGridHTML(ordered,'',true);
 }
 /* 全部产品资料按产品分组（产品名拼音排序） */
 function allProdDocsHTML(q){
@@ -8732,9 +8735,12 @@ function renderDoc(c){
       ])+
       '<div class="doc-tip" id="docRecoverTip"></div>'+
       conCard+
-      '<div class="card"><div class="card-hd"><h3>企业首营资料</h3></div><div class="card-bd">'
+      '<div class="card"><div class="card-hd"><h3>企业首营资料</h3><div class="sp">'
+      +'<button class="btn sm" onclick="docPick(\'first\',\'first\',\'\',\'img\')">上传图片</button>'
+      +'<button class="btn sm pri" onclick="docPick(\'first\',\'first\',\'\',\'zip\')">上传压缩包</button>'
+      +'</div></div><div class="card-bd">'
       +'<div class="doc-sub" style="margin-bottom:10px">公司对外提供的首营资质电子版：可上传<b>整体压缩包</b>一次给全套，也可按类别上传<b>具体内容图片</b>。上传后自动存入云端，其他设备打开即可下载。</div>'
-      +docUpZone('first','first','','<span class="doc-sub" style="flex:0 0 auto">资料类别</span>'+firstCatSelectHTML())
+      +docUpZone('first','first','','',['file'])
       +'<div class="up-prog doc-prog"></div>'
       +firstDocsHTML(first)
       +'</div></div>'
