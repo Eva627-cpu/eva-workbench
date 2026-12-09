@@ -265,7 +265,7 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .btn.ghost:hover{background:#fff;color:var(--accent-d)}
 /* ================= 首页仪表盘 · 奶油风（参考 2026-11 工作中心风格图） =================
    顶部：4 张彩色统计卡（大数字 + 趋势 + 7 日迷你面积图）；回款完成率环形图已并入「月度回款」卡；
-   中部：今日时间轴（含手动待办打卡）| 本周工作日程（含业务待办+迷你月历）双列；下方：月度回款 */
+   中部：待办事项（联动工作记录，正文含日期时间自动生成日程）| 本周工作日程（含待办+迷你月历）双列；下方：月度回款 */
 .dash-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
 .dstat{border:none;border-radius:18px;padding:14px 16px 8px;background:linear-gradient(165deg,var(--dc1,#eef7ff) 0%,var(--dc2,#dceffe) 100%);box-shadow:var(--shadow);position:relative;overflow:hidden}
 .dstat-ic{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.78);display:inline-flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 1px 3px rgba(0,0,0,.06);vertical-align:middle}
@@ -289,7 +289,7 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .dash-g2>.card .card-bd{flex:1}
 /* 卡片标题图标章 */
 .hd-ic{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.8);border:1px solid var(--accent-g1);display:inline-flex;align-items:center;justify-content:center;font-size:13.5px;margin-right:2px;vertical-align:middle}
-/* 今日时间轴 */
+/* 时间轴（当日日程窗内沿用） */
 .tl{position:relative}
 .tl::before{content:'';position:absolute;left:9px;top:10px;bottom:10px;width:2px;background:var(--accent-soft);border-radius:2px}
 .tl-item{position:relative;display:flex;align-items:flex-start;gap:8px;padding:7px 0 7px 30px}
@@ -2596,7 +2596,7 @@ function obExportExcelById(id){
   for(var i=0;i<(db.outbounds||[]).length;i++)if(db.outbounds[i].id===id){obExportExcel(db.outbounds[i]);return;}
 }
 
-/* ================= 首页仪表盘 · 奶油风（统计卡 / 今日时间轴 / 本周日程） =================
+/* ================= 首页仪表盘 · 奶油风（统计卡 / 待办事项 / 本周日程） =================
    口径：今日待办=手动待办+新品+记录+纪要未办合计；订单按发货日；回款按 payYm/payDate；
    发货件数=发货单 qtyBoxes 合计；完成率=本月回款/月度目标（与「调整目标」同源）。 */
 function prevYm(ym){var y=parseInt(ym.slice(0,4),10),m=parseInt(ym.slice(5,7),10);m--;if(m<1){m=12;y--;}return y+'-'+p2(m);}
@@ -3842,7 +3842,7 @@ function renderDash(c){
     /* OEM产品明细（薄荷绿卡片：OEM 产品 + 年销量/订单件数/库存，点销量看年度明细） */
     h+='<div class="card c-prod"><div class="card-hd"><h3><span class="hd-ic">💊</span>OEM产品明细</h3></div><div class="card-bd">'+prodOverviewHTML()+'</div></div>';
 
-    /* 月度回款（本周日程已上移与今日时间轴并排） */
+    /* 月度回款（本周日程已上移与待办事项并排） */
     h+='<div class="card c-pay"><div class="card-hd"><h3><span class="hd-ic">💹</span>月度回款</h3></div><div class="card-bd">'+yearPayTrend()+'</div></div>';
 
     /* 政策提醒（有内容才显示，通栏）；合同到期预警改在左侧导览「资料库」徽标提示数字 */
