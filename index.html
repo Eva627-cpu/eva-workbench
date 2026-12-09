@@ -937,7 +937,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261209i',_verChecking=false;
+var APP_VER='20261209j',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -8738,9 +8738,8 @@ function renderDoc(c){
       '<div class="card"><div class="card-hd"><h3>企业首营资料</h3><div class="sp">'
       +'<button class="btn sm" onclick="docPick(\'first\',\'first\',\'\',\'img\')">上传图片</button>'
       +'<button class="btn sm pri" onclick="docPick(\'first\',\'first\',\'\',\'zip\')">上传压缩包</button>'
+      +'<button class="btn sm" onclick="docPick(\'first\',\'first\',\'\',\'file\')">上传其他文件</button>'
       +'</div></div><div class="card-bd">'
-      +'<div class="doc-sub" style="margin-bottom:10px">公司对外提供的首营资质电子版：可上传<b>整体压缩包</b>一次给全套，也可按类别上传<b>具体内容图片</b>。上传后自动存入云端，其他设备打开即可下载。</div>'
-      +docUpZone('first','first','','',['file'])
       +'<div class="up-prog doc-prog"></div>'
       +firstDocsHTML(first)
       +'</div></div>'
