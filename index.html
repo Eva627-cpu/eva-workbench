@@ -260,9 +260,9 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .btn.ghost{background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.95);color:var(--accent-d)}
 .btn.ghost:hover{background:#fff;color:var(--accent-d)}
 /* ================= 首页仪表盘 · 奶油风（参考 2026-11 工作中心风格图） =================
-   顶部：4 张彩色统计卡（大数字 + 趋势 + 7 日迷你面积图）+ 回款完成率环形图；
-   中部：本周工作日程（含业务待办+迷你月历）| 今日时间轴（含手动待办打卡）双列；下方：月度回款 */
-.dash-stats{display:grid;grid-template-columns:repeat(4,1fr) 1.25fr;gap:14px;margin-bottom:16px}
+   顶部：4 张彩色统计卡（大数字 + 趋势 + 7 日迷你面积图）；回款完成率环形图已并入「月度回款」卡；
+   中部：今日时间轴（含手动待办打卡）| 本周工作日程（含业务待办+迷你月历）双列；下方：月度回款 */
+.dash-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
 .dstat{border:none;border-radius:18px;padding:14px 16px 8px;background:linear-gradient(165deg,var(--dc1,#eef7ff) 0%,var(--dc2,#dceffe) 100%);box-shadow:var(--shadow);position:relative;overflow:hidden}
 .dstat-ic{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.78);display:inline-flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 1px 3px rgba(0,0,0,.06);vertical-align:middle}
 .dstat-lb{display:inline-block;vertical-align:middle;margin-left:8px;font-size:13px;font-weight:700;color:#3a3a3c}
@@ -274,10 +274,12 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 /* 走势图作为卡片背景层：铺满卡片下半部、半透明，数字文字浮在上层不受影响 */
 .dstat-bg{position:absolute;left:0;right:0;bottom:0;width:100%;height:60%;z-index:0;pointer-events:none}
 .dstat-ic,.dstat-lb,.dstat-num,.dstat-sub{position:relative;z-index:1}
-.dstat.donut{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:linear-gradient(165deg,#fdfaf4,#f6efe3)}
-.dstat.donut .dstat-lb{margin:0 0 6px}
-.donut-sub{font-size:12px;color:var(--sub);margin-top:7px;line-height:1.5}
+.donut-sub{font-size:12px;color:var(--sub);line-height:1.5}
 .donut-sub b{color:#1d1d1f}
+/* 本月回款完成率（并入月度回款卡）：环形 + 文案横排 */
+.pay-cr{display:flex;align-items:center;gap:10px;padding:2px 4px 12px;margin-bottom:10px;border-bottom:1px solid var(--accent-soft)}
+.pay-cr-txt{font-size:12px;color:var(--sub)}
+.pay-cr-lb{font-size:13px;font-weight:700;color:#3a3a3c;margin-bottom:2px}
 .dash-g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}   /* 默认 stretch：左右两卡等高 */
 .dash-g2>.card{margin-bottom:16px;display:flex;flex-direction:column}
 .dash-g2>.card .card-bd{flex:1}
@@ -340,19 +342,15 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .mcal-tip{margin-top:8px;font-size:11px;color:var(--sub);text-align:center}
 @media(max-width:900px){
   .dash-stats{grid-template-columns:1fr 1fr}
-  .dstat.donut{grid-column:1/-1}
   .dash-g2{grid-template-columns:1fr}
   .wsch{grid-template-columns:1fr}
 }
-/* 产品一览（首页卡片）：分类标签 + OEM 代理商名 + 可点击的年销量 */
-.pov-tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;vertical-align:1px;margin-right:6px}
-.pov-tag.zx{background:var(--accent-soft);color:var(--accent-d)}
-.pov-tag.oem{background:#fff1e3;color:#c2500a}
+/* OEM产品明细（首页卡片）：代理商名 + 可点击的年销量 */
 .pov-agent{display:block;font-size:11px;color:var(--sub)}
 .pov-sold{color:var(--accent-d);font-weight:700;cursor:pointer}
 .pov-sold:hover{text-decoration:underline}
 .pov-tbl th,.pov-tbl td{padding:5px 8px;font-size:13px}
-/* 挂网价格维护（每周维价情况，每天手填） */
+/* 自销产品明细（每周维价情况，每天手填） */
 .pw-nav{display:flex;align-items:center;gap:6px}
 .pw-range{font-size:12px;color:var(--sub);min-width:150px;text-align:center;white-space:nowrap;font-weight:600}
 .pw-tbl{border-collapse:collapse;table-layout:fixed}   /* 固定列宽：列宽完全按 colgroup 走，长文本只换行不改列宽，两端都不跑版 */
@@ -571,8 +569,17 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .ob-edit .ob-fm .w2{grid-column:span 2}
 .ob-edit .ob-fm label{font-size:12px;color:var(--sub);display:block;margin-bottom:3px}
 .ob-edit input,.ob-edit select{width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:#fff}
-.ob-rows-wrap{overflow-x:auto}
+.ob-rows-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .ob-rows{width:100%;border-collapse:collapse;min-width:1080px}
+/* 手机端出库单编辑区：表单改两列、明细表保留横向滑动并给出滑动提示，避免内容被裁切看不到 */
+@media(max-width:560px){
+  .ob-edit .ob-fm{grid-template-columns:1fr 1fr;gap:8px}
+  .ob-edit .ob-fm .w2{grid-column:span 2}
+  .ob-rows-wrap{-webkit-overflow-scrolling:touch;position:relative}
+  .ob-rows{min-width:920px}
+  .ob-rows-wrap::after{content:'← 左右滑动查看全部列 →';display:block;text-align:center;font-size:11px;color:var(--sub);padding:4px 0 2px}
+  .ob-edit .ob-fm label{font-size:11px}
+}
 .ob-rows th{font-size:12px;color:var(--sub);text-align:center;padding:4px;border-bottom:1px solid var(--line);white-space:nowrap}
 .ob-rows td{padding:3px;border-bottom:1px dashed var(--line)}
 .ob-rows input{width:100%;min-width:60px;box-sizing:border-box;padding:5px 6px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;text-align:center}
@@ -897,7 +904,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261209e',_verChecking=false;
+var APP_VER='20261209f',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2602,9 +2609,6 @@ function dashStatHTML(a){
     +'<div class="dstat-num">'+fmtN(a.ms)+'<small>件</small></div>'
     +'<div class="dstat-sub">'+dashDelta(a.ms,a.msPrev)+'</div>'
     +sparkSVG(a.shp7,'#8a6fe8','dsg-shp')+'</div>';
-  h+='<div class="dstat donut"><span class="dstat-lb">本月回款完成率</span>'+donutSVG(a.pct,112,'ddg-pay')
-    +'<div class="donut-sub">已回款 <b>'+fmtM(a.mp)+'</b> 元 · 目标 <b>'+fmtM(a.target)+'</b> 元</div>'
-    +'<button class="btn ghost sm" style="margin-top:8px" onclick="setPayTarget()">调整目标</button></div>';
   h+='</div>';
   return h;
 }
@@ -2872,7 +2876,7 @@ function povStockTxt(stock,per){
   if(!u)return fmtN(s)+'盒';
   return Math.floor(s/u)+'件'+(s%u)+'盒';
 }
-/* 产品一览（仅 OEM，自销产品已按要求移除）：名称拼音首字母 → 规格；年销量列点击看年度明细（明细缓存与原年度销量卡同口径） */
+/* OEM产品明细（仅 OEM）：代理商拼音首字母 → 名称 → 规格；年销量列点击看年度明细 */
 function prodOverviewHTML(){
   var y=String(viewState.salesYear||new Date().getFullYear());
   var yc=yearShipMap(y);
@@ -2926,7 +2930,7 @@ function prodOverviewHTML(){
   h+='</tbody></table></div></div>';
   return h;
 }
-/* ================= 首页自销产品 · 挂网价格维护（每周维价情况） =================
+/* ================= 首页自销产品明细（每周维价情况 + 年销量） =================
    自销产品信息（底价/库存/订单件数/要求挂网价）与每周维价合并在一张卡片：
    PW_PRODS = 固定的要求挂网品种（自销规格），信息自动到「产品档案/库存/产品订单」取（只读，改档案即同步）；
    每天在当天那列手填维价情况，存 db.priceWatch（多设备同步）。 */
@@ -3086,6 +3090,11 @@ function pwBodyHTML(){
   /* 年销量：当年发货折件，与 OEM 产品明细同口径；viewState 年份切换时同步更新 */
   var y=String(viewState.salesYear||new Date().getFullYear()),yc=yearShipMap(y);
   for(i=0;i<rows.length;i++)rows[i].ysold=pwYearSold(rows[i].name,rows[i].spec,y,yc);
+  /* 年度销量查询：与 OEM 产品明细共用同一年份下拉（prodYearSel 写 viewState.salesYear 后整页重渲染） */
+  var yOpt=yc.years.map(function(yy){return '<option'+(yy===y?' selected':'')+'>'+yy+'</option>';}).join('');
+  var yTot=0;for(i=0;i<rows.length;i++)yTot+=rows[i].ysold||0;
+  h+='<div class="dyn-tool"><label>年份</label><select onchange="prodYearSel(this)">'+yOpt+'</select>'
+    +'<span class="sub2">'+y+' 年自销合计 <b>'+fmtN(yTot)+'</b> 件</span></div>';
   /* 静态列宽按「表头文字 + 该列最长内容」算（内容长才加宽，短就收窄），不再固定死板；
      窄屏/手机端整列不渲染底价（不能用 display:none，固定布局会列错位） */
   var padW=mob?10:16,fs1=mob?11.5:12;
@@ -3263,16 +3272,13 @@ function pwNav(n){
   if(rg)rg.textContent=pwRange();
   pwScrollToday();
 }
-/* 首次渲染后把当天那列滚到可视区中间（手机端 7 列放不下时不至于看不到今天） */
+/* 首次渲染后横向滚动条停在最左侧（用户要求：刷新后自销产品明细从最左看起） */
 function pwScrollToday(){
   setTimeout(function(){
     pwFill();pwFitAll();
     var box=document.getElementById('pwScroll');
     if(!box)return;
-    var th=box.querySelector('th.pw-today');
-    if(!th)return;
-    var left=th.offsetLeft-box.clientWidth/2+th.offsetWidth/2;
-    if(left>0)box.scrollLeft=left;
+    box.scrollLeft=0;
   },40);
 }
 /* 窗口尺寸变化：跨过手机/电脑断点时按新宽度重排列宽，否则只重新适配输入框高度 */
@@ -3345,7 +3351,7 @@ function delTodo(id){
 function prodYearSel(el){viewState.salesYear=el.value;render();}
 /* 年度销量条形图行缓存：点击条形查看明细时取用 */
 var WAVE_CACHE={};
-/* 发货量按「产品|年份」汇总一次缓存（产品一览年销量列与年度明细共用） */
+/* 发货量按「产品|年份」汇总一次缓存（OEM/自销产品明细年销量列与年度明细共用） */
 var _ywYear='',_ywYears=[],_ywMap=null,_ywVer=-1;
 function yearShipMap(y){
   if(_ywMap&&_ywYear===y&&_ywVer===_IDX_VER)return {map:_ywMap,years:_ywYears};
@@ -3539,6 +3545,12 @@ function closeWaveDetail(){
 /* 年度月度回款趋势动态表 */
 function payYearSel(el){viewState.payYear=el.value;render();}
 function yearPayTrend(){
+  /* 本月回款完成率（原独立统计卡，已合并到本卡）：环形进度 + 已回款/目标 + 调整目标 */
+  var a=dashAgg();
+  var h='<div class="pay-cr">'+donutSVG(a.pct,96,'ddg-pay')
+    +'<div class="pay-cr-txt"><div class="pay-cr-lb">本月回款完成率</div>'
+    +'<div class="donut-sub">已回款 <b>'+fmtM(a.mp)+'</b> 元 · 目标 <b>'+fmtM(a.target)+'</b> 元</div>'
+    +'<button class="btn ghost sm" style="margin-top:6px" onclick="setPayTarget()">调整目标</button></div></div>';
   var y=String(viewState.payYear||new Date().getFullYear());
   var years=[];for(var i=0;i<db.payments.length;i++){var yy=(db.payments[i].payDate||'').slice(0,4);if(yy&&years.indexOf(yy)<0)years.push(yy);}
   if(!years.length)years=[String(new Date().getFullYear())];years.sort();
@@ -3549,7 +3561,7 @@ function yearPayTrend(){
     for(var j=0;j<db.payments.length;j++)if((db.payments[j].payDate||'').slice(0,7)===key)amt+=Number(db.payments[j].amount)||0;
     rows.push({m:m,amt:amt});total+=amt;if(amt>max)max=amt;
   }
-  var h='<div class="dyn-tool"><label>年份</label><select onchange="payYearSel(this)">'+opt+'</select><span class="sub2">'+y+' 年回款合计 <b>'+fmtM(total)+'</b> 元</span></div>';
+  h+='<div class="dyn-tool"><label>年份</label><select onchange="payYearSel(this)">'+opt+'</select><span class="sub2">'+y+' 年回款合计 <b>'+fmtM(total)+'</b> 元</span></div>';
   if(!max)return h+'<div class="empty">'+y+' 年暂无回款数据</div>';
   for(var r=0;r<rows.length;r++){
     var x=rows[r];
@@ -3626,12 +3638,12 @@ function renderDash(c){
     /* 顶部统计卡：今日待办 / 本月订单 / 本月回款 / 本月发货 + 回款完成率环形图 */
     h+=dashStatHTML(a);
 
-    /* 本周工作日程（含业务待办+迷你月历） | 今日时间轴（含手动待办打卡） */
+    /* 今日时间轴（含手动待办打卡） | 本周工作日程（含业务待办+迷你月历）——按用户要求对调方向 */
     h+='<div class="dash-g2">'
-      +'<div class="card"><div class="card-hd"><h3><span class="hd-ic">📅</span>本周工作日程</h3><div class="sp"><span class="tag c3">'+a.ym.replace(/-/g,'/')+'</span></div></div><div class="card-bd">'
-      +dashWeekHTML(a)+'</div></div>'
       +'<div class="card"><div class="card-hd"><h3><span class="hd-ic">⏱️</span>今日时间轴</h3><div class="sp"><span class="tag">'+a.td.replace(/-/g,'/')+'</span></div></div><div class="card-bd">'
       +manualTodoHTML()+'<div class="sec-title" style="margin-top:14px">今日动态</div>'+dashTimeline()+'</div></div>'
+      +'<div class="card"><div class="card-hd"><h3><span class="hd-ic">📅</span>本周工作日程</h3><div class="sp"><span class="tag c3">'+a.ym.replace(/-/g,'/')+'</span></div></div><div class="card-bd">'
+      +dashWeekHTML(a)+'</div></div>'
       +'</div>';
 
     /* 自销产品明细（原挂网价格维护：每周维价，每天手填；日期自动跟着本周滚动） */
@@ -4138,8 +4150,11 @@ function openInForm(bid){
       b.pid=v.pid;b.perBox=per;b.batchNo=v.batchNo;b.prodDate=v.prodDate||'';b.expire=v.expire;b.note=v.note;
       b.boxes=boxes;b.units=units;touch(b);
     }else{
-      db.batches.push(touch({id:uid(),pid:v.pid,perBox:per,batchNo:v.batchNo,prodDate:v.prodDate||'',expire:v.expire,
-        boxes:boxes,units:units,inBoxes:boxes,inUnits:units,inDate:today(),note:v.note}));
+      var nb=touch({id:uid(),pid:v.pid,perBox:per,batchNo:v.batchNo,prodDate:v.prodDate||'',expire:v.expire,
+        boxes:boxes,units:units,inBoxes:boxes,inUnits:units,inDate:today(),note:v.note});
+      /* 新增入库自动冲销同产品、发货日期≥分界日、未发货的销售订单数量（FIFO，可删除回滚） */
+      nb.offsetLog=inOffsetOrders(v.pid,t,nb.id);
+      db.batches.push(nb);
     }
     save();closeModal();render();
   });
@@ -4214,6 +4229,8 @@ function stockCalcQty(){
 }
 function delBatch(id){
   if(!confirm('确定删除该条库存记录？'))return;
+  var b=db.batches.filter(function(x){return x.id===id;})[0];
+  if(b&&b.offsetLog)inRestoreOrders(b.offsetLog);   /* 冲回该入库批次对销售订单的冲减 */
   markDel(id);
   db.batches=db.batches.filter(function(x){return x.id!==id;});
   save();render();
@@ -5167,8 +5184,48 @@ function restoreStockBatch(pid,batchNo,units){
   touch(b);
   return [{bid:b.id,units:-units,pid:b.pid,batchNo:b.batchNo||'',expire:b.expire||''}];
 }
+/* 新增入库冲销未发货销售订单：到货数量按「同产品 + 发货日期≥分界日 + 仍有未发数量」匹配，
+   按发货日期先后 FIFO 冲减订单行盒数；冲减明细记入入库批次 offsetLog，删除该批次时自动冲回。
+   注意：只改订单数量（件/盒），不碰金额/回款等对账字段，避免破坏既有对账数据。 */
+function inOffsetOrders(pid,units,batchId){
+  var need=Math.floor(Number(units)||0),p=findProd(pid),per=prodPerBox(p),log=[],i;
+  if(!(need>0)||!p)return log;
+  var shipped={};
+  for(i=0;i<db.shipments.length;i++){
+    var sh=db.shipments[i],k=sh.orderNo+'|'+sh.pid;
+    shipped[k]=(shipped[k]||0)+(Number(sh.totalUnits)||0);
+  }
+  var cands=[];
+  for(i=0;i<db.orders.length;i++){
+    var o=db.orders[i];
+    if(o.pid!==pid||normDate(o.shipDate)<STOCK_CUTOFF)continue;
+    var oq=(Number(o.qtyBoxes)||0)*per+(Number(o.qtyUnits)||0);
+    var rem=oq-(shipped[o.no+'|'+pid]||0);   /* 未发数量 = 订单数量 - 已发货数量 */
+    if(rem>0)cands.push({o:o,rem:rem});
+  }
+  cands.sort(function(a,b){return String(a.o.shipDate).localeCompare(String(b.o.shipDate));});
+  for(i=0;i<cands.length&&need>0;i++){
+    var row=cands[i].o,take=Math.min(cands[i].rem,need);
+    var origB=Number(row.qtyBoxes)||0,origU=Number(row.qtyUnits)||0;
+    var left=origB*per+origU-take;
+    row.qtyBoxes=Math.floor(left/per);row.qtyUnits=left%per;
+    touch(row);
+    log.push({oid:row.id,take:take,origB:origB,origU:origU});
+    need-=take;
+  }
+  return log;
+}
+/* 删除入库批次时冲回它对销售订单的冲减 */
+function inRestoreOrders(log){
+  if(!log||!log.length)return;
+  for(var i=0;i<log.length;i++){
+    var x=log[i],o=null;
+    for(var j=0;j<db.orders.length;j++)if(db.orders[j].id===x.oid){o=db.orders[j];break;}
+    if(o){o.qtyBoxes=x.origB;o.qtyUnits=x.origU;touch(o);}
+  }
+}
 /* 库存扣减分界：发货日期早于此日的销售订单属历史补录，只生成物流明细、不动当前库存 */
-var STOCK_CUTOFF='2026-09-28';
+var STOCK_CUTOFF='2026-12-10';
 /* 导入订单后自动生成物流明细：数量为正=发货出库（扣库存），为负=退货入库（恢复库存）；
    发货日期早于 STOCK_CUTOFF 的历史订单只生成物流明细，不扣减/恢复库存 */
 function autoShipImported(no,p,batchNo,need,shipDate){
