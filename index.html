@@ -57,7 +57,10 @@ td{padding:6px 7px;border-bottom:1px solid var(--accent-soft);vertical-align:mid
 .split-tbl table{min-width:0}
 .empty{text-align:center;color:var(--sub);padding:36px 0}
 .btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:6px;border:1px solid var(--line);background:#fff;color:var(--txt);font-size:13px;cursor:pointer}
-.btn.dgr{color:var(--red)}
+.btn.dgr{color:var(--red);border-color:#f2d2cf;background:#fff}
+/* 操作类按钮（转发/下载/预览）：全站同一种颜色——浅主题底 + 主题色字，和危险类（删除=红）区分 */
+.btn.op{background:var(--accent-soft);border-color:var(--accent-g1);color:var(--accent-d)}
+.btn.op:hover{background:var(--accent-hv);border-color:var(--accent-d);color:var(--accent-d)}
 .btn.sm{padding:3px 9px;font-size:12px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}
 .tabs span{padding:5px 13px;border-radius:16px;background:var(--accent-soft);color:var(--accent-d);font-size:12.5px;cursor:pointer}
@@ -547,7 +550,8 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 @media(max-width:900px){.big-bar{bottom:14px;padding:7px 8px}.big-bar button{padding:8px 12px;font-size:12.5px}}
 /* 转发 / 下载 / 删除 固定同一行：等分宽度、不换行（已去掉「查看」，点击图片即预览） */
 .doc-acts{display:flex;gap:5px;flex-wrap:nowrap;margin-top:auto}
-.doc-acts .btn{flex:1 1 0;min-width:0;padding:3px 4px;font-size:11.5px;line-height:1.45;white-space:nowrap;text-align:center}
+/* 三个操作按钮等分一行，文字居中（.btn 是 inline-flex，默认靠左，必须 justify-content:center） */
+.doc-acts .btn{flex:1 1 0;min-width:0;padding:3px 4px;font-size:11.5px;line-height:1.45;white-space:nowrap;text-align:center;justify-content:center}
 /* 手机端右下角语音按钮是浮动的，给资料库页面留出底部空间，避免遮住卡片最后一排按钮 */
 body[data-mod="doc"] #content{padding-bottom:82px}
 .doc-cat{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:var(--accent-soft);color:var(--accent-d);margin-right:6px;white-space:nowrap}
@@ -941,7 +945,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261209l',_verChecking=false;
+var APP_VER='20261209m',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1357,7 +1361,8 @@ function renderBigBar(docId){
   var bar=document.getElementById('bigBar');if(!bar)return;
   var d=docId?findDoc(docId):null;
   if(!d){bar.classList.remove('show');bar.innerHTML='';return;}
-  bar.innerHTML='<button onclick="docDownloadById(\''+d.id+'\')">下载到本地</button>'
+  /* 转发 / 下载属同一类操作 → 同色（都用主题色主按钮风格），避免同一功能两处两色 */
+  bar.innerHTML='<button class="bb-main" onclick="docDownloadById(\''+d.id+'\')">下载到本地</button>'
     +'<button class="bb-main" onclick="docShareById(\''+d.id+'\')">转发</button>';
   bar.classList.add('show');
 }
@@ -8057,8 +8062,8 @@ function docGridHTML(list,emptyTip,compact){
     h+='<div class="dt-name" title="'+esc(d.name)+'">'+esc(d.name)+'</div>';
     if(!compact)h+='<div class="dt-meta">'+docFormName(d.form)+' · '+docSizeText(d.size)+docShrinkTip(d)+' · '+esc(d.created||'')+'</div>';
     h+='<div class="doc-acts">'+
-       '<button class="btn sm" onclick="docShareById(\''+d.id+'\')">转发</button>'+
-       '<button class="btn sm" onclick="docDownloadById(\''+d.id+'\')">下载</button>'+
+       '<button class="btn sm op" onclick="docShareById(\''+d.id+'\')">转发</button>'+
+       '<button class="btn sm op" onclick="docDownloadById(\''+d.id+'\')">下载</button>'+
        '<button class="btn sm dgr" onclick="docDel(\''+d.id+'\')">删除</button>'+
        '</div></div>';
   }
@@ -8105,7 +8110,7 @@ function openDocStats(){
         +'<td>'+esc(d.name)+'<br><span class="doc-sub">'+esc(docKindName(d.kind))+' · '+esc(docFormName(d.form))+'</span></td>'
         +'<td class="num">'+docSizeText(d.size)+'</td>'
         +'<td class="num">'+esc(d.created||'')+'</td>'
-        +'<td><button class="btn sm" onclick="docDownloadById(\''+d.id+'\')">下载</button></td></tr>';
+        +'<td><button class="btn sm op" onclick="docDownloadById(\''+d.id+'\')">下载</button></td></tr>';
     }
     h+='</tbody></table>';
   }
