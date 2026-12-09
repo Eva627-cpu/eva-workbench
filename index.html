@@ -896,7 +896,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261209b',_verChecking=false;
+var APP_VER='20261209c',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1976,14 +1976,14 @@ function obPageHTML(r,rows,pi,pn,sub,total){
       var amt=obAmtOf(row);
       h+='<tr><td>'+esc(row.name)+'</td><td>'+esc(row.approveNo||'')+'</td><td>'+esc(row.spec||'')+'</td>'
         +'<td>'+esc(row.pack||'')+'</td><td>'+esc(row.dosage||'')+'</td><td>'+esc(row.unit||'盒')+'</td>'
-        +'<td>'+esc(row.qty||'')+'</td><td>'+(Number(row.price)?fmtM(Number(row.price)):'')+'</td>'
-        +'<td>'+(amt?fmtM(amt):'')+'</td><td>'+esc(row.batchNo||'')+'</td><td>'+esc(row.prodDate||'')+'</td><td>'+esc(row.expire||'')+'</td></tr>';
+        +'<td>'+esc(row.qty||'')+'</td><td>'+fmtM(row.price)+'</td>'
+        +'<td>'+fmtM(amt)+'</td><td>'+esc(row.batchNo||'')+'</td><td>'+esc(row.prodDate||'')+'</td><td>'+esc(row.expire||'')+'</td></tr>';
     }else{
       h+='<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
     }
   }
-  h+='</tbody><tfoot><tr><td colspan="9">金额合计大写：'+numCNY(total)+'　总计：'+(total?fmtM(total):'0.000')+' 元</td>'
-    +'<td>本页小计</td><td colspan="2">'+(sub?fmtM(sub):'')+'</td></tr></tfoot></table>'
+  h+='</tbody><tfoot><tr><td colspan="9">金额合计大写：'+numCNY(total)+'　总计：'+fmtM(total)+' 元</td>'
+    +'<td>本页小计</td><td colspan="2">'+fmtM(sub)+'</td></tr></tfoot></table>'
     +'<div class="ob-foot">'
     +'<div class="frow"><span>销售员 '+esc(st.sale||'')+'</span><span>开票员 '+esc(st.ticket||'')+'</span><span>发货员 '+esc(st.shipper||'')+'</span><span>复核员 '+esc(st.check||'')+'</span></div>'
     +'<div>生产企业（上市许可持有人）：'+OB_COMPANY+'</div>'
@@ -2424,16 +2424,16 @@ function obXlsPageHTML(r,rows,pi,pn,sub,total,brk){
     var row=rows[pi*OB_PPAGE+i],td='';
     if(row&&row.name){
       var amt=obAmtOf(row);
-      var vals=[esc(row.name),esc(row.approveNo||''),esc(row.spec||''),esc(row.pack||''),esc(row.dosage||''),esc(row.unit||'盒'),esc(row.qty||''),(Number(row.price)?fmtM(Number(row.price)):''),(amt?fmtM(amt):''),esc(row.batchNo||''),esc(row.prodDate||''),esc(row.expire||'')];
+      var vals=[esc(row.name),esc(row.approveNo||''),esc(row.spec||''),esc(row.pack||''),esc(row.dosage||''),esc(row.unit||'盒'),esc(row.qty||''),fmtM(row.price),fmtM(amt),esc(row.batchNo||''),esc(row.prodDate||''),esc(row.expire||'')];
       for(var c2=0;c2<12;c2++)td+=obXc(vals[c2],1,'center',false,10,true);
     }else for(var c3=0;c3<12;c3++)td+=obXc('&nbsp;',1,'center',false,10,true);
     h+='<tr style="height:21.75pt">'+td+'</tr>';
   }
   /* 14 行合计：金额大写+总计 A-I / J「本页小计」/ K-L 具体金额 */
   h+='<tr style="height:21.75pt">'
-     +obXc('金额合计大写：'+numCNY(total)+'　总计：'+(total?fmtM(total):'0.000')+' 元',9,'center',false,10,true)
+     +obXc('金额合计大写：'+numCNY(total)+'　总计：'+fmtM(total)+' 元',9,'center',false,10,true)
      +obXc('本页小计',1,'center',false,10,true)
-     +obXc((sub?fmtM(sub):''),2,'center',false,10,true)+'</tr>';
+     +obXc(fmtM(sub),2,'center',false,10,true)+'</tr>';
   /* 15-18 行落款：15.75pt，无边框 */
   h+='<tr style="height:15.75pt">'+obXc('销售员 '+esc(st.sale||''),3,'left',false,10,false)
      +obXc('开票员 '+esc(st.ticket||''),3,'left',false,10,false)
