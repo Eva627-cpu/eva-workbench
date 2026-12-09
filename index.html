@@ -897,7 +897,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261209d',_verChecking=false;
+var APP_VER='20261209e',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1925,6 +1925,13 @@ function obBlank(){
     rows:[obRowBlank()]};
 }
 function obRowBlank(){return {pid:'',name:'',approveNo:'',spec:'',pack:'',dosage:'',unit:'盒',qty:'',price:'',batchNo:'',prodDate:'',expire:''};}
+/* 批准文号：国药准字（或国食药准字等 X字 前缀）与后面编号分行显示，格内居中 */
+function obApproveNL(v){
+  var raw=String(v==null?'':v);
+  var m=raw.match(/^(国[\s\S]{0,3}字)/);
+  if(m&&m[1].length<raw.length)return esc(m[1])+'<br>'+esc(raw.slice(m[1].length));
+  return esc(raw);
+}
 function obAmtOf(r){return Math.round((Number(r.qty)||0)*(Number(r.price)||0)*1000)/1000;}
 function obTotalOf(r){var t=0,rows=r.rows||[];for(var i=0;i<rows.length;i++)t+=obAmtOf(rows[i]);return Math.round(t*1000)/1000;}
 /* ---- 金额大写（伍万肆仟叁佰贰拾壹元整 格式，精确到分） ---- */
@@ -1975,7 +1982,7 @@ function obPageHTML(r,rows,pi,pn,sub,total){
     var row=rows[pi*OB_PPAGE+i];
     if(row&&row.name){
       var amt=obAmtOf(row);
-      h+='<tr><td>'+esc(row.name)+'</td><td>'+esc(row.approveNo||'')+'</td><td>'+esc(row.spec||'')+'</td>'
+      h+='<tr><td>'+esc(row.name)+'</td><td>'+obApproveNL(row.approveNo)+'</td><td>'+esc(row.spec||'')+'</td>'
         +'<td>'+esc(row.pack||'')+'</td><td>'+esc(row.dosage||'')+'</td><td>'+esc(row.unit||'盒')+'</td>'
         +'<td>'+esc(row.qty||'')+'</td><td>'+fmtM(row.price)+'</td>'
         +'<td>'+fmtM(amt)+'</td><td>'+esc(row.batchNo||'')+'</td><td>'+esc(row.prodDate||'')+'</td><td>'+esc(row.expire||'')+'</td></tr>';
@@ -2425,7 +2432,7 @@ function obXlsPageHTML(r,rows,pi,pn,sub,total,brk){
     var row=rows[pi*OB_PPAGE+i],td='';
     if(row&&row.name){
       var amt=obAmtOf(row);
-      var vals=[esc(row.name),esc(row.approveNo||''),esc(row.spec||''),esc(row.pack||''),esc(row.dosage||''),esc(row.unit||'盒'),esc(row.qty||''),fmtM(row.price),fmtM(amt),esc(row.batchNo||''),esc(row.prodDate||''),esc(row.expire||'')];
+      var vals=[esc(row.name),obApproveNL(row.approveNo),esc(row.spec||''),esc(row.pack||''),esc(row.dosage||''),esc(row.unit||'盒'),esc(row.qty||''),fmtM(row.price),fmtM(amt),esc(row.batchNo||''),esc(row.prodDate||''),esc(row.expire||'')];
       for(var c2=0;c2<12;c2++)td+=obXc(vals[c2],1,'center',false,10,true);
     }else for(var c3=0;c3<12;c3++)td+=obXc('&nbsp;',1,'center',false,10,true);
     h+='<tr style="height:21.75pt">'+td+'</tr>';
