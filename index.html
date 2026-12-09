@@ -225,6 +225,10 @@ tfoot td{background:#fff}
 /* 表头钉住后：冻结列表头要压过普通表头（横向滑动时）与滚动数据行（竖向滑动时） */
 .tbl-scroll th.stk{z-index:5}
 .tbl-scroll td.stk{z-index:2}
+/* 冻结列必须不透明：手机端主列独立冻结时，滚动内容会从其下方穿过，透明会透字 */
+.tbl-scroll td.stk{background:var(--card)}
+.tbl-scroll tr.z2 td.stk{background:var(--accent-soft)}
+.tbl-scroll tbody tr:hover td.stk,.tbl-scroll tbody tr.z2:hover td.stk{background:var(--accent-hv)}
 .tbl-scroll th.stk-seq,.tbl-scroll td.stk-seq{left:0;min-width:32px}
 .tbl-scroll th.stk-1,.tbl-scroll td.stk-1{left:32px}
 input.chkbox{appearance:none;-webkit-appearance:none;width:19px;height:19px;margin:0;padding:0;border:1.5px solid #c7c7cc;border-radius:5px;background:#fff;cursor:pointer;vertical-align:middle;position:relative;transition:background .15s,border-color .15s}
@@ -904,7 +908,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261209f',_verChecking=false;
+var APP_VER='20261209g',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1378,6 +1382,8 @@ function cellHTML(col,row){return col.fmt?col.fmt(row):esc(row[col.key]==null?''
 /* 智能表格：第一列自动序号；每列 ▾ 筛选；末行合计（列配 sum:true 或 sumFn）
    grp 分组（同订单/同发货单/同代理商+客户）：同一单共用「一个序号」+「一个单号」，
    组内取值完全相同的列合并为一个单元格（rowspan），不再插分组表头行 */
+/* 手机端冻结区优化：只冻结序号 + 一个主识别列，其余冻结列降级为普通横滑列（桌面端列定义不变） */
+var MOB_STK_KEY={cust:'company',stock:'name',prod:'name',order:'custName',pay:'custName'};
 function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
   colFilterData[mod]={cols:cols,rows:rows||[],redraw:redraw||null};
   rows=smartFiltered(mod,cols,(rows||[]).slice());
@@ -1410,16 +1416,19 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
   if(!noSeq)h+='<th data-col="0"'+(noStick?'':' class="stk stk-seq"')+' style="width:32px">序号</th>';
   /* 冻结列：列定义加 stk:true + w:固定宽度(px)，按声明顺序依次冻结（left=32px+前面冻结列宽累计）；
      无任何 stk 声明的模块保持旧行为：第一个内容列冻结 */
+  /* 手机端：只冻结序号 + 一个主识别列（MOB_STK_KEY），其余声明的冻结列降级为普通横滑列，腾出屏幕给明细；桌面端完全按列定义 */
+  var isMob=window.innerWidth<=560,mobKey=MOB_STK_KEY[mod];
+  function colStk(c){if(noStick)return false;if(isMob)return !!mobKey&&cols[c].key===mobKey;return !!cols[c].stk;}
   var hasStk=false,firstStk=noStick?-1:0;
   for(var i=0;i<cols.length;i++){
-    if(cols[i].stk){if(!hasStk){hasStk=true;firstStk=i;}}
+    if(colStk(i)){if(!hasStk){hasStk=true;firstStk=i;}}
   }
   /* 冻结列最小宽度仅作下限，实际宽度由表格内容决定；left 在插入 DOM 后自适应计算，避免内容被截或行高不齐 */
   function stkStyle(c){var w=cols[c].w||80;return ' data-stk="'+c+'" style="min-width:'+w+'px"';}
-  function stkCls(c){return hasStk?(cols[c].stk?' stk':''):(c===firstStk?' stk stk-1':'');}
+  function stkCls(c){return hasStk?(colStk(c)?' stk':''):(c===firstStk?' stk stk-1':'');}
   for(var i=0;i<cols.length;i++){
     var on=st[cols[i].key]?' on':'';
-    h+='<th data-col="'+(i+seqOff)+'"'+(hasStk&&cols[i].stk?' class="stk"'+stkStyle(i):(i===firstStk&&!hasStk?' class="stk stk-1"':''))+'>'+cols[i].label+' <span class="flt'+on+'" onclick="openColFilter(\''+mod+'\',\''+cols[i].key+'\',this)" title="筛选">▾</span></th>';
+    h+='<th data-col="'+(i+seqOff)+'"'+(hasStk&&colStk(i)?' class="stk"'+stkStyle(i):(i===firstStk&&!hasStk?' class="stk stk-1"':''))+'>'+cols[i].label+' <span class="flt'+on+'" onclick="openColFilter(\''+mod+'\',\''+cols[i].key+'\',this)" title="筛选">▾</span></th>';
   }
   if(actionsFn)h+='<th data-col="'+(cols.length+seqOff)+'" style="width:130px">操作</th>';
   h+='</tr></thead><tbody>';
@@ -1439,7 +1448,7 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
       else if(!grouped)h+=(noStick?'<td data-col="0">'+rn+'</td>':'<td data-col="0" class="stk stk-seq">'+rn+'</td>');
     }
     for(var c=0;c<cols.length;c++){
-      var cc=cols[c],sc=stkCls(c),sty=(hasStk&&cc.stk)?stkStyle(c):'';
+      var cc=cols[c],sc=stkCls(c),sty=(hasStk&&colStk(c))?stkStyle(c):'';
       if(grouped&&gsame[gg][c]){
         if(first)h+='<td data-col="'+(c+seqOff)+'"'+(sc?' class="mg'+sc+'"'+sty:'')+' rowspan="'+gcnt[gg]+'">'+ccell(r,c)+'</td>';
       }else{
@@ -1453,7 +1462,7 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
   if(!noSeq)h+=(noStick?'<td><b>合计</b></td>':'<td class="stk stk-seq"><b>合计</b></td>');
   var fcol=0;
   for(var c2=0;c2<cols.length;c2++){
-    var cf=cols[c2],tf=(hasStk&&cf.stk)?(' class="stk"'+stkStyle(c2)):(fcol===firstStk&&!hasStk?' class="stk stk-1"':'');
+    var cf=cols[c2],tf=(hasStk&&colStk(c2))?(' class="stk"'+stkStyle(c2)):(fcol===firstStk&&!hasStk?' class="stk stk-1"':'');
     if(cf.sum===true)h+='<td'+tf+'><b>'+fmtN(sumCol(rows,cf.key))+'</b></td>';
     else if(cf.sumFn)h+='<td'+tf+'><b>'+cf.sumFn(rows)+'</b></td>';
     else if(fcol===firstStk)h+='<td'+tf+'>共 '+rows.length+' 条</td>';
@@ -1466,6 +1475,8 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
 }
 /* 销售订单专用：左右分表代替多列 sticky，侧栏固定不参与横向滚动，彻底避免超长表多列冻结的合成卡顿 */
 function smartTableSplitHTML(mod,cols,rows,actionsFn,redraw,grp,splitN){
+  /* 手机端：左右分表会让左侧多列冻结区占满屏、明细被挤出屏幕；改为单表 + 只冻结主识别列 */
+  if(window.innerWidth<=560)return smartTableHTML(mod,cols,rows,actionsFn,redraw,grp);
   /* 左表同订单相同内容按订单合并；行高由 tr 固定 38px，避免整行合并时塌陷 */
   var leftCols=cols.slice(0,splitN).map(function(c){var o={};for(var k in c)o[k]=c[k];o.stk=false;return o;}),rightCols=cols.slice(splitN);
   var h='<div class="split-wrap"><div class="split-tbl"><div class="split-left">'+smartTableHTML(mod,leftCols,rows,null,redraw,grp,true)+'</div>'
@@ -1627,9 +1638,13 @@ if(typeof MutationObserver!=='undefined'){
   var stkHost=document.getElementById('content')||document.body;
   new MutationObserver(stkSync).observe(stkHost,{childList:true,subtree:true});
 }
+var _lastMob=window.innerWidth<=560;
 window.addEventListener('resize',function(){
   var laid=document.querySelectorAll('table[data-laid]');
   for(var i=0;i<laid.length;i++)laid[i].removeAttribute('data-laid');
+  /* 横竖屏/窗口缩放跨过手机断点：冻结列配置在渲染期决定，必须重绘当前模块才能切换单/多列冻结 */
+  var mob=window.innerWidth<=560;
+  if(mob!==_lastMob){_lastMob=mob;stkSync();if(typeof render==='function')render();return;}
   stkSync();
 });
 stkSync();
