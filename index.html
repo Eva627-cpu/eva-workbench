@@ -520,10 +520,35 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .doc-item .dt-name{font-size:12.5px;line-height:1.4;word-break:break-all;max-height:2.8em;overflow:hidden}
 .doc-item .dt-meta{font-size:11px;color:var(--sub)}
 .doc-thumb{width:100%;height:106px;object-fit:cover;border-radius:8px;background:linear-gradient(100deg,#f2f2f7 30%,#e5e5ea 50%,#f2f2f7 70%);cursor:zoom-in;display:block}
+/* 缩略图加载中：中间转圈图标 + 流光骨架，明确告诉用户"正在取图"而不是空白没传上 */
+.doc-thumb.loading{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9' fill='none' stroke='%23a1a1a6' stroke-width='2.4' stroke-linecap='round' stroke-dasharray='42 15'/%3E%3C/svg%3E"),linear-gradient(100deg,#f2f2f7 30%,#e5e5ea 50%,#f2f2f7 70%);
+  background-repeat:no-repeat,repeat;
+  background-size:24px 24px,220% 100%;
+  animation:docSk 1.2s ease-in-out infinite;
+  position:relative;
+}
+@keyframes docSk{
+  0%{background-position:center center,130% 0}
+  100%{background-position:center center,-30% 0}
+}
+.doc-thumb.fail{background:#f2f2f7;object-fit:contain;cursor:pointer}
 .doc-fileicon{height:106px;border-radius:8px;background:linear-gradient(160deg,var(--accent-soft),#fff);display:flex;align-items:center;justify-content:center;font-size:34px;cursor:pointer}
+/* 大图预览底部操作条：下载 / 转发（点图片任意处关闭，操作条自身不触发关闭） */
+.big-bar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:none;gap:8px;padding:8px 10px;border-radius:14px;background:rgba(28,28,30,.9);box-shadow:0 8px 26px rgba(0,0,0,.42);z-index:201}
+.big-bar.show{display:flex}
+.big-bar button{padding:8px 15px;border:0;border-radius:10px;background:rgba(255,255,255,.16);color:#fff;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.big-bar button:active{background:rgba(255,255,255,.3)}
+.big-bar .bb-main{background:var(--accent)}
+@media(max-width:900px){.big-bar{bottom:14px;padding:7px 8px}.big-bar button{padding:8px 12px;font-size:12.5px}}
 .doc-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+/* 手机端右下角语音按钮是浮动的，给资料库页面留出底部空间，避免遮住卡片最后一排按钮 */
+body[data-mod="doc"] #content{padding-bottom:82px}
 .doc-cat{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:var(--accent-soft);color:var(--accent-d);margin-right:6px;white-space:nowrap}
 .doc-sub{font-size:12.5px;color:var(--sub);line-height:1.7}
+/* 资料记录丢失时的找回提示条：只在台账无记录但云端有文件时出现 */
+.doc-tip{display:none;margin-bottom:12px;padding:11px 14px;border-radius:10px;background:#fff8e6;border:1px solid #f0d9a0;color:#7a5a00;font-size:13px;line-height:1.8}
+.doc-tip b{color:#5e4500}
 .doc-empty{color:var(--sub);font-size:12.5px;padding:10px 2px}
 .exp-warn{color:#d70015;font-weight:600}
 .exp-soon{color:#c2500a;font-weight:600}
@@ -637,7 +662,8 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
   <div class="m-ft"><button class="btn" onclick="closeModal()">取消</button><button class="btn pri" onclick="submitModal()">保存</button></div>
 </div></div>
 
-<div class="big-photo-mask" id="bigPhoto" onclick="this.classList.remove('show')"><img id="bigPhotoImg"></div>
+<div class="big-photo-mask" id="bigPhoto" onclick="closeBig()"><img id="bigPhotoImg"></div>
+<div class="big-bar" id="bigBar" onclick="event.stopPropagation()"></div>
 
 <input type="file" id="docFileInput" multiple style="display:none">
 
@@ -908,7 +934,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261209g',_verChecking=false;
+var APP_VER='20261209h',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1309,7 +1335,25 @@ function actB(id,editFn,delFn){
 }
 /* ================= 核对打勾列（销售订单 / 回款明细） =================
    已按需求移除：明细列表不再显示最左侧的核对方格列（chk 数据字段保留在记录里，不影响云同步） */
-function showBig(src){document.getElementById('bigPhotoImg').src=src;document.getElementById('bigPhoto').classList.add('show');}
+/* 大图预览：docId 有值时底部出现「下载 / 转发」操作条（资料图片），普通照片只放大不显示操作条 */
+function showBig(src,docId){
+  document.getElementById('bigPhotoImg').src=src;
+  document.getElementById('bigPhoto').classList.add('show');
+  renderBigBar(docId||'');
+}
+function closeBig(){
+  document.getElementById('bigPhoto').classList.remove('show');
+  var bar=document.getElementById('bigBar');
+  if(bar){bar.classList.remove('show');bar.innerHTML='';}
+}
+function renderBigBar(docId){
+  var bar=document.getElementById('bigBar');if(!bar)return;
+  var d=docId?findDoc(docId):null;
+  if(!d){bar.classList.remove('show');bar.innerHTML='';return;}
+  bar.innerHTML='<button onclick="docDownloadById(\''+d.id+'\')">下载到本地</button>'
+    +'<button class="bb-main" onclick="docShareById(\''+d.id+'\')">转发</button>';
+  bar.classList.add('show');
+}
 function tabsHTML(name,items){
   var vs=viewState[name]||items[0].k;
   var h='<div class="tabs">';
@@ -7580,7 +7624,7 @@ function docPreview(d){
   if(!docCanPreview(d)){docDownload(d);return;}
   if(d.form==='img'){
     docBlobUrl(d,function(u){
-      if(u)showBig(u);
+      if(u)showBig(u,d.id);
       else alert('资料读取失败，请检查网络后重试。');
     });
     return;
@@ -7603,20 +7647,107 @@ function docDownload(d){
 }
 function docPreviewById(id){var d=findDoc(id);if(d)docPreview(d);}
 function docDownloadById(id){var d=findDoc(id);if(d)docDownload(d);}
-/* 图片缩略图：raw 链接给的是 base64 文本，需取回后转成 data URL 才能显示 */
+/* 转发：手机端调系统分享面板（可直接发到微信 / 相册 / 其他 App）；
+   桌面或不支持文件分享的浏览器退回下载，并说明可自行发送。 */
+function docShare(d){
+  if(!d)return;
+  var name=d.name||'资料';
+  docBlobUrl(d,function(u){
+    if(!u){alert('资料读取失败，请检查网络后重试。');return;}
+    fetch(u).then(function(r){return r.blob();}).then(function(blob){
+      var mime=d.stored||d.type||blob.type||docMimeFromName(name),file=null;
+      try{file=new File([blob],name,{type:mime});}catch(e){file=null;}
+      if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+        navigator.share({files:[file],title:name}).catch(function(e){
+          if(e&&e.name==='AbortError')return;   // 用户主动取消，不打扰
+          docDownload(d);
+        });
+        return;
+      }
+      docDownload(d);
+      alert('当前浏览器不支持直接转发，已为你下载到本地。\n\n手机可在「相册 / 文件」里找到后转发；电脑可直接发送该文件。');
+    }).catch(function(){docDownload(d);});
+  });
+}
+function docShareById(id){var d=findDoc(id);if(d)docShare(d);}
+/* 图片缩略图：raw 链接给的是 base64 文本，取回后统一走 docBlobUrl 解码（与预览/下载共用同一份缓存，
+   同一张图只下载一次，点开大图秒显）。并发限 3 个，避免多张大图同时拉在手机网络上互相拖慢。
+   失败时只把这一张换成可点重试的占位，不再覆盖整个卡片（旧实现会连文件名和按钮一起冲掉）。 */
+var _docThumbQ=[],_docThumbRun=0;
+/* 缩略图小图缓存（localStorage，约 10-20KB/张）：首屏原图 500KB 级 base64 解码要几秒，
+   缓存后再次进入资料库可秒显；写入失败（配额满/隐私模式）静默跳过，不影响功能 */
+function docThumbGet(key){try{return localStorage.getItem('dth_'+key)||'';}catch(e){return '';}}
+function docThumbPut(key,url){
+  if(!key||!url)return;
+  var img=new Image();
+  img.onload=function(){
+    try{
+      var w=img.width,h=img.height,MAXW=260;
+      if(w>MAXW){h=Math.round(h*MAXW/w);w=MAXW;}
+      var cv=document.createElement('canvas');cv.width=w;cv.height=h;
+      cv.getContext('2d').drawImage(img,0,0,w,h);
+      var d=cv.toDataURL('image/jpeg',0.72);
+      if(d.length<60000)localStorage.setItem('dth_'+key,d);
+    }catch(e){}
+  };
+  img.src=url;
+}
+function docThumbDrop(key){try{localStorage.removeItem('dth_'+key);}catch(e){}}
 function docLoadThumbs(){
   var els=document.querySelectorAll('img.doc-thumb[data-doc]');
+  if(!els.length)return;
   for(var i=0;i<els.length;i++){
     (function(el){
       var d=findDoc(el.getAttribute('data-doc'));
-      if(!d)return;
       el.removeAttribute('data-doc');
-      fetch(d.rawUrl||docRawUrl(d.gistFile))
-        .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.text();})
-        .then(function(t){el.src='data:'+(d.stored||d.type||'image/jpeg')+';base64,'+t.replace(/\s+$/,'');})
-        .catch(function(){el.parentNode.innerHTML='<div class="doc-fileicon" onclick="docPreviewById(\''+d.id+'\')">🖼️</div>';});
+      if(!d){el.classList.add('fail');return;}
+      var key=d.gistFile||d.id,cached=docThumbGet(key);
+      if(cached){
+        el.src=cached;
+        el.onclick=function(){docPreviewById(d.id);};
+        return;
+      }
+      el.classList.add('loading');
+      _docThumbQ.push({el:el,d:d});
     })(els[i]);
   }
+  docThumbPump();
+}
+function docThumbPump(){
+  while(_docThumbRun<3&&_docThumbQ.length){
+    (function(job){
+      _docThumbRun++;
+      docBlobUrl(job.d,function(u){
+        _docThumbRun--;
+        var el=job.el;
+        if(!el||!el.parentNode){docThumbPump();return;}
+        el.classList.remove('loading');
+        if(u){
+          el.src=u;
+          el.onclick=function(){docPreviewById(job.d.id);};
+          docThumbPut(job.d.gistFile||job.d.id,u);   // 顺手生成小图缓存，下次进入秒显
+        }else{
+          el.classList.add('fail');
+          el.title='加载失败，点按重试';
+          el.onclick=function(){docThumbRetry(job.d.id,this);};
+        }
+        docThumbPump();
+      });
+    })(_docThumbQ.shift());
+  }
+}
+function docThumbRetry(id,el){
+  var d=findDoc(id);
+  if(!d||!el)return;
+  delete _docObjCache[d.gistFile||d.id];
+  el.classList.remove('fail');
+  el.classList.add('loading');
+  el.onclick=null;
+  docBlobUrl(d,function(u){
+    el.classList.remove('loading');
+    if(u){el.src=u;el.onclick=function(){docPreviewById(id);};}
+    else{el.classList.add('fail');}
+  });
 }
 function docDel(id){
   var d=findDoc(id);
@@ -7625,6 +7756,7 @@ function docDel(id){
   var finish=function(){
     markDel([d.id]);
     db.docs=db.docs.filter(function(x){return x.id!==id;});
+    docThumbDrop(d.gistFile||d.id);
     save();
     if(_docPanel.redraw)redrawDocPanel();else render();
   };
@@ -7634,6 +7766,74 @@ function docDel(id){
   docPatchGist(body,function(err){
     if(err&&!confirm('云端文件删除失败（'+err.message+'）。\n仍要从台账记录中移除这条资料吗？'))return;
     finish();
+  });
+}
+/* ---- 云端资料体检：上传记录可能因清空/覆盖丢失，但云端文件还在，这里把孤儿文件找回来 ---- */
+function docCloudFiles(cb){
+  if(!getToken()){cb(new Error('未配置同步 Token'));return;}
+  fetch(DOC_API,{headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+getToken()}})
+    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
+    .then(function(d){cb(null,d.files||{});})
+    .catch(function(e){cb(e);});
+}
+/* orphan=云端有文件但台账无记录（可找回）；miss=台账有记录但云端文件已不在（失效记录） */
+function docAudit(cb){
+  docCloudFiles(function(err,files){
+    if(err){cb(err);return;}
+    var used={},i,orphan=[],miss=[];
+    for(i=0;i<(db.docs||[]).length;i++)if(db.docs[i].gistFile)used[db.docs[i].gistFile]=1;
+    Object.keys(files).forEach(function(k){
+      if(k==='README.txt')return;
+      if(!used[k])orphan.push({name:k,size:Number(files[k]&&files[k].size)||0});
+    });
+    for(i=0;i<(db.docs||[]).length;i++){
+      var d=db.docs[i];
+      if(d.gistFile&&!files[d.gistFile])miss.push(d);
+    }
+    cb(null,{orphan:orphan,miss:miss});
+  });
+}
+function docRecover(){
+  if(!getToken()){alert('尚未配置同步 Token，无法读取云端资料。\n\n请到「设置」→「修改 Token」粘贴后重试。');return;}
+  docAudit(function(err,res){
+    if(err){alert('读取云端资料失败：'+(err.message||'网络异常')+'\n\n请检查网络连接，或到「设置」确认 Token 是否有效。');return;}
+    if(!res.orphan.length){
+      alert('云端资料与台账记录一致，没有需要找回的文件。'+(res.miss.length?('\n\n另有 '+res.miss.length+' 条记录在云端已找不到文件，可在清单里删除。'):''));
+      return;
+    }
+    var lines=res.orphan.slice(0,12).map(function(o){return '· '+o.name+'（'+docSizeText(o.size)+'）';});
+    var msg='云端资料空间里有 '+res.orphan.length+' 个文件没有登记到台账（上传记录丢失，但文件仍在）：\n\n'
+      +lines.join('\n')+(res.orphan.length>12?'\n…':'' )
+      +'\n\n是否恢复为「企业首营资料 · 其他」？恢复后可正常预览、转发、下载。';
+    if(!confirm(msg))return;
+    var list=db.docs||(db.docs=[]),n=0,i;
+    for(i=0;i<res.orphan.length;i++){
+      var o=res.orphan[i],mime=docMimeFromName(o.name);
+      var rec={id:uid(),scope:'first',kind:'first',refId:'',refLabel:'',cat:'其他',
+        form:docForm(o.name,mime),name:o.name,gistFile:o.name,rawUrl:docRawUrl(o.name),
+        size:o.size,origSize:o.size,type:mime,stored:mime,created:today(),recovered:1};
+      touch(rec);list.push(rec);n++;
+    }
+    save();
+    if(_docPanel.redraw)redrawDocPanel();else render();
+    alert('已找回 '+n+' 个资料，可在「企业首营资料 → 其他」查看、预览、转发和下载。');
+  });
+}
+/* 进资料库时若台账一条记录都没有，静默去云端比对一次：文件还在就亮出「立即找回」提示条。
+   有记录时不做这次检测，避免每次进页面都拉一份云端文件清单。 */
+var _docChecking=false;
+function docAutoCheck(){
+  if(_docChecking||(db.docs||[]).length||!getToken())return;
+  _docChecking=true;
+  docAudit(function(err,res){
+    _docChecking=false;
+    if(err||!res||!res.orphan.length)return;
+    var tip=document.getElementById('docRecoverTip');
+    if(!tip)return;
+    tip.innerHTML='<b>检测到云端资料空间里有 '+res.orphan.length+' 个文件未登记到台账</b>（上传记录丢失，文件仍在云端，图片不会消失）。'
+      +'<br>点右侧按钮即可把它们找回来，找回后可正常预览、转发和下载。'
+      +' <button class="btn sm pri" style="margin-left:8px" onclick="docRecover()">立即找回</button>';
+    tip.style.display='block';
   });
 }
 /* ---- 展示组件 ---- */
@@ -7654,6 +7854,7 @@ function docGridHTML(list,emptyTip){
     h+='<div class="dt-meta">'+docFormName(d.form)+' · '+docSizeText(d.size)+docShrinkTip(d)+' · '+esc(d.created||'')+'</div>';
     h+='<div class="doc-acts">'+
        '<button class="btn sm" onclick="docPreviewById(\''+d.id+'\')">'+docPreviewLabel(d)+'</button>'+
+       '<button class="btn sm" onclick="docShareById(\''+d.id+'\')">转发</button>'+
        '<button class="btn sm" onclick="docDownloadById(\''+d.id+'\')">下载</button>'+
        '<button class="btn sm dgr" onclick="docDel(\''+d.id+'\')">删除</button>'+
        '</div></div>';
@@ -8526,8 +8727,10 @@ function renderDoc(c){
       toolBar([
         '<input class="search" id="docSearch" placeholder="搜索文件名 / 产品名称">',
         '<span style="margin-left:auto"></span>',
-        '<span class="doc-sub">企业首营 '+first.length+' 份　·　销售合同 '+nc+' 份　·　产品资料 '+nm+' 份</span>'
+        '<span class="doc-sub">企业首营 '+first.length+' 份　·　销售合同 '+nc+' 份　·　产品资料 '+nm+' 份</span>',
+        '<button class="btn sm" onclick="docRecover()" title="上传记录若因清空数据丢失，可从云端资料空间按文件找回">找回云端资料</button>'
       ])+
+      '<div class="doc-tip" id="docRecoverTip"></div>'+
       conCard+
       '<div class="card"><div class="card-hd"><h3>企业首营资料</h3></div><div class="card-bd">'
       +'<div class="doc-sub" style="margin-bottom:10px">公司对外提供的首营资质电子版：可上传<b>整体压缩包</b>一次给全套，也可按类别上传<b>具体内容图片</b>。上传后自动存入云端，其他设备打开即可下载。</div>'
@@ -8542,6 +8745,7 @@ function renderDoc(c){
     drawDocProdList();
     var si=document.getElementById('docSearch');
     if(si)si.oninput=debounce(drawDocProdList);
+    setTimeout(docAutoCheck,600);   // 台账无记录时静默去云端比对，有孤儿文件就亮出找回提示
   });
 }
 
