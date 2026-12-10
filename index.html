@@ -946,7 +946,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261210b',_verChecking=false;
+var APP_VER='20261210c',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -6462,6 +6462,20 @@ function payItemHTML(i){
   var catH='<select data-f="cat" onchange="payItemCatSel('+i+',this)"><option value="">请选择</option>';
   for(var c=0;c<cats.length;c++)catH+='<option value="'+esc(cats[c])+'"'+(it.cat===cats[c]?' selected':'')+'>'+esc(cats[c])+'</option>';
   catH+='</select>';
+  /* 赠货政策：auto 套用产品政策 / manual 本单手动买赠（如十赠一）/ none 不赠货 */
+  var polRow='';
+  if(!it.gift){
+    var pm=it.polMode||'auto';
+    var polSel='<select data-f="polMode" onchange="payPolModeChg('+i+',this)" style="width:170px">'
+      +'<option value="auto"'+(pm==='auto'?' selected':'')+'>自动套用产品政策</option>'
+      +'<option value="manual"'+(pm==='manual'?' selected':'')+'>手动设置买赠（本单）</option>'
+      +'<option value="none"'+(pm==='none'?' selected':'')+'>本次不赠货</option></select>';
+    var polMan='';
+    if(pm==='manual')polMan='<span style="display:inline-flex;gap:6px;align-items:center">买 <input type="number" step="any" data-f="giftBuy" style="width:74px" value="'+esc(Number(it.giftBuy)||10)+'" oninput="payGiftSet('+i+',\'giftBuy\',this.value)"> 盒 ・ 赠 '
+      +'<input type="number" step="any" data-f="giftGet" style="width:74px" value="'+esc(Number(it.giftGet)||1)+'" oninput="payGiftSet('+i+',\'giftGet\',this.value)"> 盒</span>'
+      +'<button type="button" class="btn sm" onclick="payGiftApply('+i+')">应用赠品</button>';
+    polRow='<div class="fitem full"><label>赠货政策</label><div data-f="polCell" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+polSel+polMan+payPolHintHTML(i)+'</div></div>';
+  }
   return '<div class="pay-item" data-i="'+i+'"><div class="fgrid">'
     +'<div class="fitem"><label>产品分类</label>'+catH+'</div>'
     +'<div class="fitem"><label>产品名称'+(it.gift?' <span class="tag ok">赠品</span>':'')+'</label><select data-f="prod" onchange="payItemSel('+i+',this)"'+(it.gift?' disabled':'')+'>'+opts+'</select></div>'
@@ -6477,6 +6491,7 @@ function payItemHTML(i){
     +'<span data-f="rebatePerBox" style="display:'+(it.rebateOn?'inline-flex':'none')+';gap:6px;align-items:center">每盒返利 <input type="number" step="any" data-f="rebatePer" style="width:90px" value="'+esc(it.rebatePer||'')+'" oninput="payItemCalc('+i+')"></span>'
     +'<span style="display:inline-flex;gap:6px;align-items:center">返利金额 <input type="number" step="any" data-f="rebate" style="width:110px" value="'+esc(it.rebate||'')+'" readonly></span>'
     +'<button type="button" class="btn sm dgr" onclick="payDelItem('+i+')">删除</button></div></div>'
+    +polRow
     +(it.polText&&!it.gift?'<div class="hint" style="grid-column:1/-1">政策价：'+esc(it.polText)+'（价格按产品政策自动带出，可手动修改）</div>':'')
     +'</div></div>';
 }
@@ -6493,6 +6508,7 @@ function payItemSel(i,sel){
   }
   payPolApply(i);   /* 有匹配政策时价格按政策带出 */
   payItemCalc(i);
+  payPolHintRefresh(i);   /* 换产品后刷新赠货政策说明 */
   payGiftCheck(i);  /* 赠货政策自动加赠品行 */
 }
 /* 产品分类切换：切换后清空已选产品与价格，产品下拉只列该分类 */
@@ -6523,6 +6539,7 @@ function payItemCalc(i){
   it.rebatePer=parseFloat(itF(i,'rebatePer'))||0;
   it.rebate=it.rebateOn?r2(it.rebatePer*it.qty):0;
   itSet(i,'subtotal',it.subtotal||'');itSet(i,'refund',it.refund||'');itSet(i,'rebate',it.rebate||'');
+  payPolHintRefresh(i);   /* 数量变化 → 赠品件数提示实时更新 */
   payPreTotals();
   payGiftSoon(i);
 }
@@ -6550,6 +6567,77 @@ function payPolApply(i){
   if(sp){it.supplyPrice=sp;itSet(i,'supplyPrice',sp);}
   if(ip){it.invoicePrice=ip;itSet(i,'invoicePrice',ip);}
 }
+/* 本行的买赠件数：manual 取行内设置（本单专用），auto 取产品政策，none 不赠货 */
+function payPolBG(it){
+  if(!it)return {b:0,g:0,mode:'auto'};
+  var m=it.polMode||'auto';
+  if(m==='none')return {b:0,g:0,mode:m};
+  if(m==='manual')return {b:Number(it.giftBuy)||0,g:Number(it.giftGet)||0,mode:m};
+  var pol=it.pid?policyMatchFor(it.pid,PF.agentName,PF.custName,PF.payDate||today()):null;
+  if(pol&&policyType(pol)==='赠货')return {b:Number(pol.giftBuy)||0,g:Number(pol.giftGet)||0,mode:m,pol:pol};
+  return {b:0,g:0,mode:m};
+}
+function payGiftQty(it){
+  var r=payPolBG(it),q=Number(it.qty)||0;
+  return (r.b>0&&r.g>0&&q>=r.b)?Math.floor(q/r.b)*r.g:0;
+}
+/* 政策行右侧说明文字（随数量/模式实时变化） */
+function payPolHintHTML(i){
+  var it=PF.items[i];if(!it||it.gift)return '';
+  var bg=payPolBG(it),q=Number(it.qty)||0;
+  if(bg.mode==='none')return '<span class="hint" data-f="polHint">本次不赠货</span>';
+  if(!bg.b||!bg.g){
+    if(bg.mode==='manual')return '<span class="hint" data-f="polHint">请填写买、赠盒数</span>';
+    return '<span class="hint" data-f="polHint">'+(it.pid?'该产品没有可套用的赠货政策，可切「手动设置买赠」':'选择产品后自动匹配政策')+'</span>';
+  }
+  var gq=(q>=bg.b)?Math.floor(q/bg.b)*bg.g:0;
+  return '<span class="hint" data-f="polHint">'+(bg.mode==='manual'?'本单专用：':'自动套用：')+'买 '+fmtN(bg.b)+' 赠 '+fmtN(bg.g)
+    +' ・ 数量 '+fmtN(q)+' → 赠 <b>'+fmtN(gq)+'</b> 盒</span>';
+}
+/* 应用赠品：按当前政策/买赠加入赠品行（已有则同步数量），不足一个基数则移除 */
+function payGiftApply(i){
+  var it=PF.items[i];if(!it||!it.pid||it.gift)return;
+  var bg=payPolBG(it);
+  if(bg.mode==='none'){payGiftDrop(it.pid);payPreTotals();return;}
+  if(!bg.b||!bg.g)return;
+  var gq=payGiftQty(it),gi=payGiftIdx(it.pid);
+  if(gq<=0){if(gi>=0)payGiftDrop(it.pid);payPreTotals();return;}
+  if(gi>=0){var gt=PF.items[gi];if(Number(gt.qty)!==gq){gt.qty=gq;itSet(gi,'qty',gq);}payPreTotals();return;}
+  PF.items.splice(i+1,0,{cat:it.cat,pid:it.pid,name:it.name,spec:it.spec,qty:gq,basePrice:0,supplyPrice:0,
+    invoicePrice:0,subtotal:0,refund:0,rebateOn:false,rebatePer:'',rebate:0,gift:true});
+  payRenderItems();payPreTotals();
+}
+/* 只刷新政策说明文字（不重绘整行，保住输入框焦点） */
+function payPolHintRefresh(i){
+  var old=document.querySelector('.pay-item[data-i="'+i+'"] [data-f="polHint"]');
+  if(!old)return;
+  var tmp=document.createElement('div');tmp.innerHTML=payPolHintHTML(i);
+  if(tmp.firstChild)old.parentNode.replaceChild(tmp.firstChild,old);
+}
+/* 手动买赠数字输入：只刷新说明文字 + 同步已有赠品行数量，不重绘整行（避免输入框失焦） */
+function payGiftSet(i,f,v){
+  var it=PF.items[i];if(!it)return;
+  if(f==='giftBuy')it.giftBuy=parseFloat(v)||0;else it.giftGet=parseFloat(v)||0;
+  payPolHintRefresh(i);
+  var gi=payGiftIdx(it.pid);
+  if(gi>=0){
+    var gq=payGiftQty(it);
+    if(gq>0&&Number(PF.items[gi].qty)!==gq){PF.items[gi].qty=gq;itSet(gi,'qty',gq);}
+  }
+  payPreTotals();
+}
+/* 切换政策模式 */
+function payPolModeChg(i,sel){
+  var it=PF.items[i];if(!it)return;
+  var m=sel?sel.value:'auto';
+  it.polMode=m;
+  if(m==='manual'){if(!(Number(it.giftBuy)>0))it.giftBuy=10;if(!(Number(it.giftGet)>0))it.giftGet=1;}
+  payRenderItems();
+  if(m==='manual')payGiftApply(i);       /* 切换即按默认十赠一建赠品行，减少一次点击 */
+  else if(m==='auto')payGiftCheck(i);
+  else if(m==='none')payGiftDrop(it.pid);
+  payPreTotals();
+}
 function payGiftIdx(pid){
   for(var i=0;i<PF.items.length;i++){if(PF.items[i].gift&&PF.items[i].pid===pid)return i;}
   return -1;
@@ -6565,18 +6653,19 @@ var payGiftSoon=debounce(function(i){
 },600);
 function payGiftCheck(i){
   var it=PF.items[i];if(!it||!it.pid||it.gift)return;
-  var pol=policyMatchFor(it.pid,PF.agentName,PF.custName,PF.payDate||today());
-  if(!pol||policyType(pol)!=='赠货')return;
-  var b=Number(pol.giftBuy)||0,g=Number(pol.giftGet)||0,qty=Number(it.qty)||0;
-  if(!b||!g)return;
-  var gq=qty>=b?Math.floor(qty/b)*g:0;
-  var gi=payGiftIdx(it.pid);
+  var bg=payPolBG(it),b=bg.b,g=bg.g,gi=payGiftIdx(it.pid);
+  if(!b||!g){
+    if(gi>=0&&bg.mode==='none')payGiftDrop(it.pid);   /* 选「本次不赠货」→ 清掉赠品行 */
+    return;
+  }
+  var gq=payGiftQty(it);
   if(gi>=0){
     var gt=PF.items[gi];
     if(gq>0&&Number(gt.qty)!==gq){gt.qty=gq;itSet(gi,'qty',gq);payPreTotals();}
     return;
   }
   if(gq<=0)return;
+  if(bg.mode==='manual')return;   /* 手动买赠不自动插行（避免输入时重绘），点「应用赠品」加入明细 */
   PF.giftAsked=PF.giftAsked||{};PF.giftDeclined=PF.giftDeclined||{};
   if(PF.giftDeclined[it.pid]===gq)return;
   if(PF.giftAsked[it.pid]===gq)return;
@@ -6696,7 +6785,8 @@ function savePayForm(id){
       rec.items.push({cat:it.cat||'',pid:it.pid,name:it.name,spec:it.spec,qty:Number(it.qty)||0,basePrice:Number(it.basePrice)||0,
         supplyPrice:Number(it.supplyPrice)||0,invoicePrice:Number(it.invoicePrice)||0,subtotal:Number(it.subtotal)||0,
         refund:Number(it.refund)||0,rebateOn:!!it.rebateOn,rebatePer:Number(it.rebatePer)||0,rebate:Number(it.rebate)||0,
-        gift:!!it.gift,polId:it.polId||'',polText:it.polText||''});
+        gift:!!it.gift,polId:it.polId||'',polText:it.polText||'',
+        polMode:it.gift?'':(it.polMode||'auto'),giftBuy:Number(it.giftBuy)||0,giftGet:Number(it.giftGet)||0});
       rec.rebate+=Number(it.rebate)||0;
     }
     rec.rebate=r2(rec.rebate);
