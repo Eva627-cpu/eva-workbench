@@ -67,6 +67,7 @@ td{padding:6px 7px;border-bottom:1px solid var(--accent-soft);vertical-align:mid
 .tag{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px}
 .tag.c1{background:var(--accent-soft);color:var(--accent-d)}.tag.c2{background:#fff4e5;color:#c2500a}.tag.c3{background:#e6f9ec;color:#1d7a34}
 .tag.warn{background:#ffe9e7;color:#d70015}.tag.ok{background:#e6f9ec;color:#1d7a34}.tag.pend{background:#fff4e5;color:#c2500a}
+.tag.ev{background:#eef0ff;color:#4b52c9;font-weight:600}  /* 正文自动识别出的日程提醒：到厂/出货等 */
 .bar-row{display:flex;align-items:center;gap:9px;margin-bottom:9px;font-size:12.5px}
 .bar-row .bl{width:110px;text-align:right;color:var(--sub);flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bar-row .bt{flex:1;background:var(--accent-soft);border-radius:4px;height:18px;position:relative}
@@ -945,7 +946,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261209m',_verChecking=false;
+var APP_VER='20261210a',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2762,45 +2763,141 @@ function parseWhenC(text,base){
   if(_pwCache[k])return _pwCache[k];
   return (_pwCache[k]=parseWhen(text,base));
 }
+
+/* ============ 智能日程提醒：正文里的「一周到厂」「到厂后40-45天出货」自动落位 ============
+   一段正文可解析出多个时间点；后一句「到厂后40天」引用前一句「到厂」的日期继续推算。 */
+function cnNum(s){
+  s=String(s==null?'':s).trim();
+  if(/^\d+$/.test(s))return parseInt(s,10);
+  var mp={零:0,一:1,二:2,两:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9};
+  if(s==='十')return 10;
+  var m=s.match(/^十([一二三四五六七八九])$/);if(m)return 10+mp[m[1]];
+  m=s.match(/^([二三四五六七八九])十([一二三四五六七八九])?$/);
+  if(m)return mp[m[1]]*10+(m[2]?mp[m[2]]:0);
+  if(s.length===1&&mp[s]!=null)return mp[s];
+  return 0;
+}
+/* "40-45" / "一周" / "半个月" → 天数；区间取下限（40-45天 → 40天） */
+function spanDays(raw,unit){
+  var sp=String(raw||'').trim();
+  var mm=sp.match(/^([0-9]+|[一二三四五六七八九十两半]+)\s*[-~－—至到]\s*([0-9]+|[一二三四五六七八九十两半]+)$/);
+  if(mm)sp=mm[1];                       /* 区间取下限 */
+  var n=cnNum(sp);
+  if(/半/.test(sp))n=0.5;
+  if(!n)return 0;
+  if(/周|星期/.test(unit))return Math.round(n*7);
+  if(/月/.test(unit))return Math.round(n*30);
+  return Math.round(n);                 /* 天 / 日 */
+}
+/* 可作为链式锚点 / 事件名的业务词 */
+var SCHED_EVENT_WORDS=['到厂','到货','到库','到仓','进仓','到场','到达','收货','收到','发货','出货','出库','发出','寄到','送到','到款','到账','回款','付款','签合同','签单','下单','开票','验货','验收','投产','生产'];
+function schedEventIn(s){
+  s=String(s||'');
+  for(var i=0;i<SCHED_EVENT_WORDS.length;i++)if(s.indexOf(SCHED_EVENT_WORDS[i])>=0)return SCHED_EVENT_WORDS[i];
+  return '';
+}
+/* 单句解析：返回 {date,hm,label,anchor,seg} 或 null；anchors 为已识别事件名→日期 */
+function parseSchedSeg(seg,bd,anchors){
+  var s=String(seg||'').trim();if(!s)return null;
+  var defLabel=schedEventIn(s)||'提醒';
+  /* 先走绝对日期 / 今天明天 / 下周几（parseWhen 已覆盖，避免"12月15日"被当成"15天"） */
+  var pw=parseWhen(s,bd);
+  if(pw.date)return {date:pw.date,hm:pw.hm,label:defLabel,anchor:defLabel,seg:s};
+  /* 相对时间段：一周后 / 3天后 / 半个月后 / 40-45天（区间取下限） */
+  var NUM='(?:[0-9]+|[一二三四五六七八九十两半]+)';
+  var RANGE=NUM+'\\s*[-~－—至到]\\s*'+NUM;
+  var re=new RegExp('('+RANGE+'|'+NUM+')\\s*(天|日|周|星期|个?月)');
+  var m=re.exec(s);
+  if(!m)return null;
+  var days=spanDays(m[1],m[2]);
+  if(!days)return null;
+  var pre=s.slice(0,m.index),post=s.slice(m.index+m[0].length);
+  /* 链式：若偏移前紧邻「某事件+后」，基准改取该事件的日期（到厂后40天 = 到厂日 + 40） */
+  var chainBase=null,anchorEv='',i,w;
+  for(i=0;i<SCHED_EVENT_WORDS.length;i++){
+    w=SCHED_EVENT_WORDS[i];
+    if(new RegExp(w+'(之后|过后|后)$').test(pre)){
+      if(anchors[w])chainBase=anchors[w];
+      anchorEv=schedEventIn(post)||w;
+      break;
+    }
+  }
+  if(!anchorEv)anchorEv=defLabel;
+  return {date:dsAdd(chainBase||bd,days),hm:pw.hm,label:anchorEv,anchor:anchorEv,seg:s,chain:!!chainBase};
+}
+/* 主入口：一段正文 → 多个日程事件（按小句顺序，支持链式） */
+var _psCache={},_psVer=-1;
+function parseSched(text,base){
+  if(_psVer!==_IDX_VER){_psCache={};_psVer=_IDX_VER;}
+  var bd=String(base||today()).slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(bd))bd=today();
+  var k=bd+'|'+String(text||'');
+  if(_psCache[k])return _psCache[k];
+  var s=String(text||''),out=[],anchors={},segs=s.split(/[，,。；;、\s]+/);
+  for(var i=0;i<segs.length;i++){
+    var ev=parseSchedSeg(segs[i],bd,anchors);
+    if(ev){out.push(ev);if(ev.anchor)anchors[ev.anchor]=ev.date;}
+  }
+  return (_psCache[k]=out);
+}
 /* 统一清单：手动待办 + 工作记录（未办结）+ 新品开发 + 订单纪要
    注意：相对说法（明天/后天/下周三）一律按「写下这条的那天」换算，不能拿已经换算过的日期再算一次，
    否则「后天」会被连加两遍；工作记录里手动填了「预计完成时间」时以它为准（手填优先）。 */
 var TODO_GO={log:'工作记录',dev:'新品开发',order:'销售订单',dash:'待办事项'};
+/* 展开一段正文为多条日程；无时间词时回退为写入日当天一条 */
+function schedExpand(text,base){
+  var evs=parseSched(text,base);
+  if(evs.length)return evs;
+  return [{date:base,hm:'',label:'',seg:String(text||'')}];
+}
 function schedAll(){
-  var td=today(),out=[],i;
+  var td=today(),out=[],i,q;
+  /* 手动待办：基准统一取写入日 t.date（不再预解析，避免二次换算）；一条可生成多条日程 */
   for(i=0;i<(db.todos||[]).length;i++){
-    var t=db.todos[i],pt=parseWhenC(t.text,td);
-    out.push({id:t.id,src:'待办',cls:'c1',fn:'toggleTodo',go:'dash',
-      date:pt.date||t.date||td,hm:pt.hm,txt:String(t.text||''),done:!!t.done,doneDate:t.doneDate||''});
+    var t=db.todos[i],base=String(t.date||'').slice(0,10)||td;
+    var evs=schedExpand(String(t.text||''),base);
+    for(q=0;q<evs.length;q++){
+      var ev=evs[q];
+      var evDone=(t.evDone&&t.evDone.indexOf(q)>=0)||(evs.length<=1&&t.done);
+      out.push({id:t.id,evKey:t.id+'#'+q,evIdx:q,src:'待办',cls:'c1',fn:'toggleTodo',go:'dash',
+        date:ev.date||base,hm:ev.hm||'',label:ev.label||'',txt:String(t.text||''),done:!!evDone,doneDate:t.doneDate||''});
+    }
   }
+  /* 工作记录：手填「预计完成时间」优先（时间仍取正文）；否则按正文展开多条 */
   for(i=0;i<db.logs.length;i++){
     var l=db.logs[i];
     var pd=String(l.planDate||'').slice(0,10);
     var inputD=String(l.date||'').slice(0,10)||td;      /* 写记录那天：相对日期的基准 */
-    var pl=parseWhenC(l.content,inputD);
     var who=String(l.custName||l.customer||'').trim();
-    var lit={id:l.id,src:'记录',cls:'c1',fn:'toggleLogDone',go:'log',
-      date:pd||pl.date||inputD,hm:pl.hm,
-      txt:(who?who+' · ':'')+(l.item||l.type||'其他')+'：'+String(l.content||''),done:!!l.done};
-    if(l.done){
-      /* 已办结的只留「今天办结」的，放进「今日已完成」；隔天的不再占位 */
-      var dd=String(l.doneDate||'').slice(0,10);
-      if(!dd&&l._t){var tt=new Date(l._t);dd=tt.getFullYear()+'-'+p2(tt.getMonth()+1)+'-'+p2(tt.getDate());}
-      if(dd!==td)continue;
-      lit.doneDate=td;
+    var txt=(who?who+' · ':'')+(l.item||l.type||'其他')+'：'+String(l.content||'');
+    var lev;
+    if(pd){var pwt=parseWhenC(l.content,inputD);lev=[{date:pd,hm:pwt.hm,label:'',seg:txt}];}
+    else lev=schedExpand(String(l.content||''),inputD);
+    for(q=0;q<lev.length;q++){
+      var le=lev[q];
+      var evDoneL=(l.evDone&&l.evDone.indexOf(q)>=0)||(lev.length<=1&&l.done);
+      var lit={id:l.id,evKey:l.id+'#'+q,evIdx:q,src:'记录',cls:'c1',fn:'toggleLogDone',go:'log',
+        date:le.date||inputD,hm:le.hm||'',label:le.label||'',txt:txt,done:!!evDoneL};
+      if(l.done){
+        /* 整条办结的只留「今天办结」的，放进「今日已完成」；隔天的不再占位 */
+        var dd=String(l.doneDate||'').slice(0,10);
+        if(!dd&&l._t){var tt=new Date(l._t);dd=tt.getFullYear()+'-'+p2(tt.getMonth()+1)+'-'+p2(tt.getDate());}
+        if(dd!==td)continue;
+        lit.doneDate=td;
+      }
+      out.push(lit);
     }
-    out.push(lit);
   }
   for(i=0;i<db.develop.length;i++){
     var v=db.develop[i];if(v.done)continue;
     var vin=String(v.date||'').slice(0,10)||td,pv=parseWhenC(v.name,vin);
-    out.push({id:v.id,src:'新品',cls:'c2',fn:'toggleDevDone',go:'dev',
+    out.push({id:v.id,evKey:v.id+'#0',src:'新品',cls:'c2',fn:'toggleDevDone',go:'dev',
       date:String(v.orderDate||'').slice(0,10)||pv.date||vin,hm:pv.hm,
       txt:String((v.custName||v.customer||'')+' · '+(v.name||'')),done:false});
   }
   for(i=0;i<db.wnotes.length;i++){
     var w=db.wnotes[i];if(w.done||!wrText(w))continue;
-    out.push({id:w.id,src:'纪要',cls:'c3',fn:'toggleWrDone',go:'order',
+    out.push({id:w.id,evKey:w.id+'#0',src:'纪要',cls:'c3',fn:'toggleWrDone',go:'order',
       date:td,hm:'',txt:'订单 '+w.no+(w.custName?' · '+w.custName:'')+'：'+wrText(w),done:false});
   }
   return out;
@@ -2812,10 +2909,11 @@ function todoRowHTML(it,td,showDel){
   var late=!it.done&&it.date<td;
   var dtTxt=it.date===td?'今天':(it.date===dsAdd(td,1)?'明天':String(it.date).slice(5).replace('-','/'));
   return '<div class="todo-item'+(it.done?' done':'')+(late?' late':'')+'">'
-    +'<span class="todo-box" onclick="'+it.fn+'(\''+it.id+'\')">'+(it.done?'✓':'')+'</span>'
+    +'<span class="todo-box" onclick="'+it.fn+'(\''+it.id+'\','+(it.evIdx!=null?it.evIdx:'')+')">'+(it.done?'✓':'')+'</span>'
     +'<span class="todo-txt">'
       +(it.hm?'<b class="sch-hm">'+it.hm+'</b>':'')
       +'<span class="tag '+it.cls+'">'+it.src+'</span> '
+      +(it.label?'<span class="tag ev">'+esc(it.label)+'</span> ':'')
       +'<span style="cursor:pointer" onclick="cur=\''+it.go+'\';render()" title="点击进入'+(TODO_GO[it.go]||'')+'">'+esc(it.txt)+'</span>'
     +'</span>'
     +(late?'<span class="tag warn">逾期</span>':'<span class="todo-meta">'+dtTxt+'</span>')
@@ -2869,8 +2967,8 @@ function weekTodoItems(){
     var d=String(it.date||'')||td,late=false;
     if(d<mon){d=mon;late=true;}
     else if(d>sun)continue;
-    (map[d]||(map[d]=[])).push({kind:it.src,cls:it.cls,late:late,id:it.id,fn:it.fn,go:it.go,
-      hm:it.hm||'',txt:String(it.txt||'').slice(0,26)});
+    (map[d]||(map[d]=[])).push({kind:it.src,cls:it.cls,late:late,id:it.id,evIdx:it.evIdx,fn:it.fn,go:it.go,
+      hm:it.hm||'',label:it.label||'',txt:String(it.txt||'').slice(0,26)});
   }
   for(var k in map)map[k].sort(function(a,b){return (a.hm||'99:99')<(b.hm||'99:99')?-1:((a.hm||'99:99')>(b.hm||'99:99')?1:0);});
   return map;
@@ -2896,8 +2994,9 @@ function dashWeekHTML(a){
     var GO={log:'工作记录',dev:'新品开发',order:'销售订单',dash:'待办事项'};
     for(var q=0;q<its.length&&q<3;q++){
       var it=its[q];
-      th+='<div class="wtodo'+(it.late?' late':'')+'"><span class="todo-box" onclick="'+it.fn+'(\''+it.id+'\')"></span>'
+      th+='<div class="wtodo'+(it.late?' late':'')+'"><span class="todo-box" onclick="'+it.fn+'(\''+it.id+'\','+(it.evIdx!=null?it.evIdx:'')+')"></span>'
         +'<span class="tag '+it.cls+'">'+it.kind+'</span>'
+        +(it.label?'<span class="tag ev">'+esc(it.label)+'</span>':'')
         +(it.hm?'<span class="wtodo-hm">'+it.hm+'</span>':'')
         +'<span class="wtodo-txt" style="cursor:pointer" onclick="cur=\''+it.go+'\';render()" title="点击进入'+(GO[it.go]||'')+'">'+esc(it.txt)+'</span>'
         +(it.late?'<span class="tag warn">已过期</span>':'')+'</div>';
@@ -2946,14 +3045,11 @@ function dashDayHTML(ds){
   var os=db.orders.filter(function(o){return o.shipDate===ds;});
   var ps=db.payments.filter(function(p){return p.payDate===ds;});
   var ss=db.shipments.filter(function(s){return s.shipDate===ds;});
-  var ts=(db.todos||[]).filter(function(t){return t.date===ds;});
-  /* 工作记录：手填「预计完成时间」优先，否则取正文里写的日期（自动生成的日程） */
-  var lsAll=db.logs.filter(function(l){
-    var pd=String(l.planDate||'').slice(0,10),inp=String(l.date||'').slice(0,10)||today();
-    var when=pd||parseWhenC(l.content,inp).date||inp;
-    return when===ds;
-  });
-  var ls=lsAll;
+  /* 手动待办 / 工作记录：按统一清单 schedAll 的事件日期落位。
+     一条内容含多个时间点（如「一周到厂，到厂后40天出货」）会分别出现在到厂日与出货日 */
+  var schedAllEvents=schedAll();
+  var ts=schedAllEvents.filter(function(e){return e.src==='待办'&&e.date===ds;});
+  var ls=schedAllEvents.filter(function(e){return e.src==='记录'&&e.date===ds;});
   var vs=db.develop.filter(function(v){return String(v.orderDate||v.date||'')===ds;});
   var paySum=0;for(i=0;i<ps.length;i++)paySum+=Number(ps[i].amount)||0;
   var h='<div class="day-head"><div><b>'+ds+'</b> <span class="tag c3">星期'+wd+'</span></div>'
@@ -2976,7 +3072,10 @@ function dashDayHTML(ds){
   h+='<div class="day-sec"><div class="day-sec-hd"><span>手动待办（'+ts.length+'）</span><button class="btn ghost sm" onclick="openTodoForm(null,\''+ds+'\')">+ 新增</button></div>';
   if(!ts.length)h+='<div class="day-empty">当天还没有手动待办</div>';
   else for(i=0;i<ts.length;i++){var t=ts[i];
-    h+='<div class="day-item'+(t.done?' done':'')+'"><span class="todo-box" onclick="dayToggleTodo(\''+t.id+'\',\''+ds+'\')">'+(t.done?'✓':'')+'</span><span class="day-txt">'+esc(t.text)+'</span>'
+    h+='<div class="day-item'+(t.done?' done':'')+'"><span class="todo-box" onclick="dayToggleTodo(\''+t.id+'\',\''+ds+'\','+(t.evIdx!=null?t.evIdx:'')+')">'+(t.done?'✓':'')+'</span><span class="day-txt">'
+      +(t.label?'<span class="tag ev">'+esc(t.label)+'</span> ':'')
+      +(t.hm?'<b class="sch-hm">'+t.hm+'</b> ':'')
+      +esc(t.text)+'</span>'
       +'<span class="day-acts"><button class="btn ghost sm" onclick="openTodoForm(\''+t.id+'\',\''+ds+'\')">编辑</button><button class="btn ghost sm" onclick="dayDelTodo(\''+t.id+'\',\''+ds+'\')">删除</button></span></div>';
   }
   h+='</div>';
@@ -2984,7 +3083,10 @@ function dashDayHTML(ds){
   h+='<div class="day-sec"><div class="day-sec-hd"><span>工作记录（'+ls.length+'）</span><button class="btn ghost sm" onclick="closeWaveDetail();openLogForm(null,{date:\''+ds+'\'})">+ 新增</button></div>';
   if(!ls.length)h+='<div class="day-empty">当天没有工作记录</div>';
   else for(i=0;i<ls.length;i++){var l=ls[i];
-    h+='<div class="day-item'+(l.done?' done':'')+'"><span class="todo-box" onclick="dayToggleLog(\''+l.id+'\',\''+ds+'\')">'+(l.done?'✓':'')+'</span><span class="day-txt"><span class="tag c3">'+esc(l.item||l.type||'记录')+'</span> '+esc((l.custName||l.customer||'')+(l.custName||l.customer?' · ':'')+String(l.content||'').slice(0,80))+'</span>'
+    h+='<div class="day-item'+(l.done?' done':'')+'"><span class="todo-box" onclick="dayToggleLog(\''+l.id+'\',\''+ds+'\','+(l.evIdx!=null?l.evIdx:'')+')">'+(l.done?'✓':'')+'</span><span class="day-txt">'
+      +(l.label?'<span class="tag ev">'+esc(l.label)+'</span> ':'')
+      +(l.hm?'<b class="sch-hm">'+l.hm+'</b> ':'')
+      +esc(String(l.txt||'').slice(0,90))+'</span>'
       +'<span class="day-acts"><button class="btn ghost sm" onclick="closeWaveDetail();openLogForm(\''+l.id+'\')">编辑</button></span></div>';
   }
   h+='</div>';
@@ -3012,8 +3114,8 @@ function openTodoForm(id,ds){
     save();closeModal();dashDay(v.date);
   });
 }
-function dayToggleTodo(id,ds){toggleTodo(id);dashDay(ds);}
-function dayToggleLog(id,ds){toggleLogDone(id);dashDay(ds);}
+function dayToggleTodo(id,ds,evIdx){toggleTodo(id,evIdx);dashDay(ds);}
+function dayToggleLog(id,ds,evIdx){toggleLogDone(id,evIdx);dashDay(ds);}
 function dayToggleDev(id,ds){toggleDevDone(id);dashDay(ds);}
 function dayDelTodo(id,ds){
   if(!confirm('确定删除这条待办？'))return;
@@ -3507,23 +3609,39 @@ function toggleDevDone(id){
   if(!d)return;
   d.done=!d.done;touch(d);save();render();
 }
-function toggleLogDone(id){
+/* 多事件打卡：一条内容生成多条日程（到厂/出货…）时，按事件下标独立打勾，
+   只有全部事件都打勾才算整条办结；evDone 存已办的事件下标。单事件维持原 done 字段。 */
+function toggleEv(rec,evIdx){
+  evIdx=Number(evIdx)||0;
+  var evs=schedExpand(String(rec.form==='log'?rec.content:rec.text),String(rec.date||'').slice(0,10)||today());
+  if(evs.length<=1){rec.done=!rec.done;rec.doneDate=rec.done?today():'';}
+  else{
+    if(!rec.evDone||!Array.isArray(rec.evDone))rec.evDone=[];
+    var k=rec.evDone.indexOf(evIdx);
+    if(k>=0)rec.evDone.splice(k,1);else rec.evDone.push(evIdx);
+    rec.done=rec.evDone.length>=evs.length;
+    rec.doneDate=rec.done?today():'';
+  }
+  touch(rec);save();render();
+}
+function toggleLogDone(id,evIdx){
   var l=(db.logs||[]).filter(function(x){return x.id===id;})[0];
   if(!l)return;
+  if(evIdx!==undefined&&evIdx!==''){if(!l.form)l.form='log';toggleEv(l,evIdx);return;}
   l.done=!l.done;l.doneDate=l.done?today():'';touch(l);save();render();
 }
 function addTodo(){
   var el=document.getElementById('todoInput');
   var v=(el.value||'').trim();if(!v)return;
   if(!db.todos)db.todos=[];
-  /* 写「明天下午3点…」这类内容时，自动落到对应日期（时间在清单里以粗体显示） */
-  var pw=parseWhen(v,today());
-  db.todos.push({id:uid(),text:v,date:pw.date||today(),done:false,doneDate:''});
+  /* date 存「写入日」作基准；正文里的日期/时间（含"一周后""到厂后40天"）由 parseSched 动态展开成日程 */
+  db.todos.push({id:uid(),text:v,date:today(),done:false,doneDate:''});
   save();render();
 }
-function toggleTodo(id){
+function toggleTodo(id,evIdx){
   var t=(db.todos||[]).filter(function(x){return x.id===id;})[0];
   if(!t)return;
+  if(evIdx!==undefined&&evIdx!==''){toggleEv(t,evIdx);return;}
   t.done=!t.done;t.doneDate=t.done?today():'';touch(t);
   save();render();
 }
