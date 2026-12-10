@@ -946,7 +946,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261210a',_verChecking=false;
+var APP_VER='20261210b',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -6082,10 +6082,11 @@ function sumByPay(rs,key){
   }
   return s;
 }
-function payCols(){
-  return [
+/* 明细列表不再显示「发货单号」列（20261210b 按用户要求隐藏），单号字段仍保留在 payOutRows/搜索里，
+   订单匹配、已回款状态、匹配面板一律照旧；withShip=true 时插回第 2 列，仅给导出 Excel 对账用 */
+function payCols(withShip){
+  var cols=[
     {key:'ym',label:'回款年/月',stk:true,w:48},
-    {key:'shipNo',label:'发货单号',stk:true,w:76,fmt:function(r){return r.shipNo?'<span class="mono">'+esc(r.shipNo)+'</span>':'—';}},
     {key:'payDate',label:'回款日期',stk:true,w:68},
     {key:'cat',label:'客户分类',stk:true,w:42,fmt:function(r){return r.cat?custCatTag(r.cat):'—';}},
     {key:'agentName',label:'代理商',stk:true,w:58},
@@ -6103,6 +6104,8 @@ function payCols(){
     {key:'shipStatus',label:'发货状态',fmt:function(r){return r.shipStatus==='未发货'?'<span class="tag warn">未发货</span>':'<span class="tag ok">已发货</span>';}},
     {key:'match',label:'订单匹配',fmt:function(r){var m=payMatchInfo(r);return '<span class="tag '+m.c+'" title="'+esc(m.tip)+'">'+m.t+'</span>';}}
   ];
+  if(withShip)cols.splice(1,0,{key:'shipNo',label:'发货单号',stk:true,w:76,fmt:function(r){return r.shipNo?'<span class="mono">'+esc(r.shipNo)+'</span>':'—';}});
+  return cols;
 }
 /* 明细行：一笔回款里有几个产品就拆几行（赠品单独一行、价格默认 0），同笔回款的行保持相邻便于合并 */
 function payOutRows(rows){
@@ -6178,7 +6181,7 @@ function exportPay(vs){
     m.push({month:'年度合计',amt:sumCol(m,'amt')});
     exportXLS('年度回款统计',cols,m);
   }else{
-    exportXLS(vs==='month'?'当月回款明细':'全部回款明细',payCols(),payOutRows(payViewRows(vs)));
+    exportXLS(vs==='month'?'当月回款明细':'全部回款明细',payCols(true),payOutRows(payViewRows(vs)));
   }
 }
 /* ---------- 回款表单（动态表单：月份/类型/明细联动） ---------- */
