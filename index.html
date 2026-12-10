@@ -946,7 +946,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261210c',_verChecking=false;
+var APP_VER='20261210d',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -6098,6 +6098,7 @@ function payCols(withShip){
     {key:'supplyPrice',label:'供货价',fmt:function(r){return fmtM(Number(r.supplyPrice)||0);}},
     {key:'invoicePrice',label:'开票单价',fmt:function(r){return fmtM(Number(r.invoicePrice)||0);}},
     {key:'subtotal',label:'小计',fmt:function(r){return fmtM(Number(r.subtotal)||0);},sumFn:function(rs){return fmtM(sumCol(rs,'subtotal'));}},
+    {key:'tipAmt',label:'提点（金额）',w:76,fmt:function(r){return Number(r.tipAmt)>0?fmtM(Number(r.tipAmt))+' 元':'—';},sumFn:function(rs){return fmtM(sumCol(rs,'tipAmt'));}},
     {key:'rebate',label:'返利金额',fmt:function(r){return fmtM(r.rebate);},sumFn:function(rs){return fmtM(sumByPay(rs,'rebate'));}},
     {key:'refund',label:'返款金额',fmt:function(r){return fmtM(r.refund);},sumFn:function(rs){return fmtM(sumByPay(rs,'refund'));}},
     {key:'invoice',label:'发票',fmt:function(r){return r.invoice==='是'?'<span class="tag ok">☑</span>':'<span class="tag warn">☒</span>';}},
@@ -6124,7 +6125,7 @@ function payOutRows(rows){
         matchBy:r.matchBy||'',matchLevel:r.matchLevel||'',
         cat:r.cat||'',agentName:r.agentName||'',custName:r.custName||'',
         name:it.name||r.name||'',spec:it.spec||'',gift:!!it.gift,
-        qty:q,supplyPrice:sp,invoicePrice:iv,subtotal:sub,
+        qty:q,supplyPrice:sp,invoicePrice:iv,subtotal:sub,tipAmt:Number(it.tipAmt)||0,
         amount:Number(r.amount)||0,rebate:Number(r.rebate)||0,refund:Number(r.refund)||0,
         invoice:r.invoice,shipStatus:(shipType?'已发货':'未发货')});
     }
@@ -6476,6 +6477,19 @@ function payItemHTML(i){
       +'<button type="button" class="btn sm" onclick="payGiftApply('+i+')">应用赠品</button>';
     polRow='<div class="fitem full"><label>赠货政策</label><div data-f="polCell" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+polSel+polMan+payPolHintHTML(i)+'</div></div>';
   }
+  /* 销售提点：按本品种金额百分比 或 按数量每盒提，填参数自动算金额 */
+  var tipRow='';
+  if(!it.gift){
+    var tm=it.tipMode||'none',tv=(it.tipVal!=null&&it.tipVal!=='')?it.tipVal:'';
+    var tpSel='<select data-f="tipMode" onchange="payTipModeChg('+i+',this)" style="width:156px">'
+      +'<option value="none"'+(tm==='none'?' selected':'')+'>不提点</option>'
+      +'<option value="pct"'+(tm==='pct'?' selected':'')+'>按金额百分比提</option>'
+      +'<option value="box"'+(tm==='box'?' selected':'')+'>按数量每盒提</option></select>';
+    var tpIn='';
+    if(tm==='pct')tpIn='<span style="display:inline-flex;gap:6px;align-items:center">本品种金额的 <input type="number" step="any" data-f="tipVal" style="width:80px" value="'+esc(tv)+'" oninput="payTipValSet('+i+',this.value)"> %</span>';
+    else if(tm==='box')tpIn='<span style="display:inline-flex;gap:6px;align-items:center">每盒提 <input type="number" step="any" data-f="tipVal" style="width:80px" value="'+esc(tv)+'" oninput="payTipValSet('+i+',this.value)"> 元</span>';
+    tipRow='<div class="fitem full"><label>销售提点</label><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+tpSel+tpIn+payTipAmtHTML(i)+'</div></div>';
+  }
   return '<div class="pay-item" data-i="'+i+'"><div class="fgrid">'
     +'<div class="fitem"><label>产品分类</label>'+catH+'</div>'
     +'<div class="fitem"><label>产品名称'+(it.gift?' <span class="tag ok">赠品</span>':'')+'</label><select data-f="prod" onchange="payItemSel('+i+',this)"'+(it.gift?' disabled':'')+'>'+opts+'</select></div>'
@@ -6491,7 +6505,7 @@ function payItemHTML(i){
     +'<span data-f="rebatePerBox" style="display:'+(it.rebateOn?'inline-flex':'none')+';gap:6px;align-items:center">每盒返利 <input type="number" step="any" data-f="rebatePer" style="width:90px" value="'+esc(it.rebatePer||'')+'" oninput="payItemCalc('+i+')"></span>'
     +'<span style="display:inline-flex;gap:6px;align-items:center">返利金额 <input type="number" step="any" data-f="rebate" style="width:110px" value="'+esc(it.rebate||'')+'" readonly></span>'
     +'<button type="button" class="btn sm dgr" onclick="payDelItem('+i+')">删除</button></div></div>'
-    +polRow
+    +polRow+tipRow
     +(it.polText&&!it.gift?'<div class="hint" style="grid-column:1/-1">政策价：'+esc(it.polText)+'（价格按产品政策自动带出，可手动修改）</div>':'')
     +'</div></div>';
 }
@@ -6540,6 +6554,7 @@ function payItemCalc(i){
   it.rebate=it.rebateOn?r2(it.rebatePer*it.qty):0;
   itSet(i,'subtotal',it.subtotal||'');itSet(i,'refund',it.refund||'');itSet(i,'rebate',it.rebate||'');
   payPolHintRefresh(i);   /* 数量变化 → 赠品件数提示实时更新 */
+  payTipCalc(i);          /* 金额/数量变化 → 提点金额实时重算 */
   payPreTotals();
   payGiftSoon(i);
 }
@@ -6566,6 +6581,38 @@ function payPolApply(i){
   if(bp){it.basePrice=bp;itSet(i,'basePrice',bp);}
   if(sp){it.supplyPrice=sp;itSet(i,'supplyPrice',sp);}
   if(ip){it.invoicePrice=ip;itSet(i,'invoicePrice',ip);}
+}
+/* 销售提点：pct=本品种金额×比例，box=数量×每盒金额；赠品行不提点 */
+function payTipAmt(it){
+  if(!it||it.gift)return 0;
+  var m=it.tipMode||'none',v=parseFloat(it.tipVal)||0;
+  if(m==='pct')return r2((Number(it.subtotal)||0)*v/100);
+  if(m==='box')return r2((Number(it.qty)||0)*v);
+  return 0;
+}
+function payTipAmtHTML(i){
+  var it=PF.items[i];if(!it)return '';
+  var m=it.tipMode||'none',v=parseFloat(it.tipVal)||0;
+  if(m==='none')return '<span class="hint" data-f="tipAmt">不提点</span>';
+  if(!v)return '<span class="hint" data-f="tipAmt">请填写提点'+(m==='pct'?'比例':'金额')+'</span>';
+  return '<span class="hint" data-f="tipAmt">提点金额 <b>'+fmtM(payTipAmt(it))+' 元</b></span>';
+}
+function payTipCalc(i){
+  var it=PF.items[i];if(!it||it.gift)return;
+  it.tipAmt=payTipAmt(it);
+  var old=document.querySelector('.pay-item[data-i="'+i+'"] [data-f="tipAmt"]');
+  if(old){var tmp=document.createElement('div');tmp.innerHTML=payTipAmtHTML(i);if(tmp.firstChild)old.parentNode.replaceChild(tmp.firstChild,old);}
+}
+function payTipModeChg(i,sel){
+  var it=PF.items[i];if(!it)return;
+  it.tipMode=sel?sel.value:'none';
+  if(it.tipMode!=='none'&&!(parseFloat(it.tipVal)>0))it.tipVal=(it.tipMode==='pct'?2:1);
+  it.tipAmt=payTipAmt(it);
+  payRenderItems();   /* 切换模式需要显示/隐藏参数输入 */
+}
+function payTipValSet(i,v){
+  var it=PF.items[i];if(!it)return;
+  it.tipVal=v;payTipCalc(i);   /* 只刷新金额文字，不重绘输入框 */
 }
 /* 本行的买赠件数：manual 取行内设置（本单专用），auto 取产品政策，none 不赠货 */
 function payPolBG(it){
@@ -6786,7 +6833,8 @@ function savePayForm(id){
         supplyPrice:Number(it.supplyPrice)||0,invoicePrice:Number(it.invoicePrice)||0,subtotal:Number(it.subtotal)||0,
         refund:Number(it.refund)||0,rebateOn:!!it.rebateOn,rebatePer:Number(it.rebatePer)||0,rebate:Number(it.rebate)||0,
         gift:!!it.gift,polId:it.polId||'',polText:it.polText||'',
-        polMode:it.gift?'':(it.polMode||'auto'),giftBuy:Number(it.giftBuy)||0,giftGet:Number(it.giftGet)||0});
+        polMode:it.gift?'':(it.polMode||'auto'),giftBuy:Number(it.giftBuy)||0,giftGet:Number(it.giftGet)||0,
+        tipMode:it.gift?'':(it.tipMode||'none'),tipVal:Number(it.tipVal)||0,tipAmt:Number(it.tipAmt)||0});
       rec.rebate+=Number(it.rebate)||0;
     }
     rec.rebate=r2(rec.rebate);
