@@ -946,7 +946,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261210d',_verChecking=false;
+var APP_VER='20261214a',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -6606,7 +6606,7 @@ function payTipCalc(i){
 function payTipModeChg(i,sel){
   var it=PF.items[i];if(!it)return;
   it.tipMode=sel?sel.value:'none';
-  if(it.tipMode!=='none'&&!(parseFloat(it.tipVal)>0))it.tipVal=(it.tipMode==='pct'?2:1);
+  if(it.tipMode!=='none'&&!(parseFloat(it.tipVal)>0))it.tipVal=(it.tipMode==='pct'?5:1);
   it.tipAmt=payTipAmt(it);
   payRenderItems();   /* 切换模式需要显示/隐藏参数输入 */
 }
@@ -6736,7 +6736,8 @@ function payPolRefreshAll(){
   }
 }
 function payAddItem(){
-  PF.items.push({cat:'',pid:'',name:'',spec:'',qty:'',basePrice:'',supplyPrice:'',invoicePrice:'',subtotal:'',refund:'',rebateOn:false,rebatePer:'',rebate:''});
+  /* 新增产品明细默认带出「按金额百分比提 5%」（可手改或切换方式） */
+  PF.items.push({cat:'',pid:'',name:'',spec:'',qty:'',basePrice:'',supplyPrice:'',invoicePrice:'',subtotal:'',refund:'',rebateOn:false,rebatePer:'',rebate:'',tipMode:'pct',tipVal:5,tipAmt:0});
   payRenderItems();
 }
 function payPreTotals(){
@@ -9847,7 +9848,7 @@ function vFillPay(d){
   PF.amountManual=false;
   PF.items=[];
   if(PF.type==='prepay'&&d.prod){
-    PF.items.push({cat:'',pid:'',name:'',spec:'',qty:'',basePrice:'',supplyPrice:'',invoicePrice:'',subtotal:'',refund:'',rebateOn:false,rebatePer:'',rebate:''});
+    PF.items.push({cat:'',pid:'',name:'',spec:'',qty:'',basePrice:'',supplyPrice:'',invoicePrice:'',subtotal:'',refund:'',rebateOn:false,rebatePer:'',rebate:'',tipMode:'pct',tipVal:5,tipAmt:0});
   }
   renderPayForm();
   if(PF.type==='prepay'&&d.prod){
