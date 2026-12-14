@@ -952,7 +952,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261214c',_verChecking=false;
+var APP_VER='20261214d',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -6051,14 +6051,14 @@ function matchUnlink(){
   unlinkMatch(p);save();render();renderMatchPanel();
 }
 /* ---- 记录访问器（兼容新旧数据结构） ---- */
-function payType(r){if(r.type==='ship'||r.type==='prepay'||r.type==='oempay')return r.type;var ns=payNos(r);for(var i=0;i<ns.length;i++){if(orderShipped(ns[i])>0)return 'ship';}return 'prepay';}
+function payType(r){if(r.type==='ship'||r.type==='prepay'||r.type==='oempay'||r.type==='oemtail')return r.type;var ns=payNos(r);for(var i=0;i<ns.length;i++){if(orderShipped(ns[i])>0)return 'ship';}return 'prepay';}
 function payYm(r){return r.ym||((r.payDate||'').slice(0,7));}
 function payShipNo(r){return r.shipNo||r.orderNo||'';}
 /* 全返款：本笔回款金额为 0，货款全部靠返款冲抵 */
 function payAllRefund(r){return !!r&&!(Number(r.amount)>0)&&(Number(r.refund)>0);}
 function payItems(r){
   var t=payType(r);
-  if(t==='prepay'||t==='oempay'){
+  if(t==='prepay'||t==='oempay'||t==='oemtail'){
     if(r.items&&r.items.length)return r.items.map(function(x){
       /* 赠品价默认 0：旧记录里跟着主行抄下来的价格不再展示（小计>0 说明是手改过的，保留） */
       if(x&&x.gift&&!(Number(x.subtotal)>0)){var c={};for(var k in x)c[k]=x[k];c.basePrice=0;c.supplyPrice=0;c.invoicePrice=0;return c;}
@@ -6120,8 +6120,8 @@ function payCols(withShip){
     {key:'rebate',label:'返利金额',fmt:function(r){return fmtM(r.rebate);},sumFn:function(rs){return fmtM(sumByPay(rs,'rebate'));}},
     {key:'refund',label:'返款金额',fmt:function(r){return fmtM(r.refund);},sumFn:function(rs){return fmtM(sumByPay(rs,'refund'));}},
     {key:'invoice',label:'发票',fmt:function(r){return r.invoice==='是'?'<span class="tag ok">☑</span>':'<span class="tag warn">☒</span>';}},
-    {key:'shipStatus',label:'发货状态',fmt:function(r){if(r.ptype==='oempay')return '<span class="tag c2">OEM预付</span>';return r.shipStatus==='未发货'?'<span class="tag warn">未发货</span>':'<span class="tag ok">已发货</span>';}},
-    {key:'oemTail',label:'尾款',w:64,fmt:function(r){return r.ptype==='oempay'?fmtM(r.oemTail)+' 元':'—';},sumFn:function(rs){return fmtM(sumByPay(rs,'oemTail'));}},
+    {key:'shipStatus',label:'发货状态',fmt:function(r){if(r.ptype==='oempay')return '<span class="tag c2">OEM预付</span>';if(r.ptype==='oemtail')return '<span class="tag c2">OEM尾款</span>';return r.shipStatus==='未发货'?'<span class="tag warn">未发货</span>':'<span class="tag ok">已发货</span>';}},
+    {key:'oemTail',label:'尾款',w:64,fmt:function(r){return (r.ptype==='oempay'||r.ptype==='oemtail')?fmtM(r.oemTail)+' 元':'—';},sumFn:function(rs){return fmtM(sumByPay(rs,'oemTail'));}},
     {key:'match',label:'订单匹配',fmt:function(r){var m=payMatchInfo(r);return '<span class="tag '+m.c+'" title="'+esc(m.tip)+'">'+m.t+'</span>';}}
   ];
   if(withShip)cols.splice(1,0,{key:'shipNo',label:'发货单号',stk:true,w:76,fmt:function(r){return r.shipNo?'<span class="mono">'+esc(r.shipNo)+'</span>':'—';}});
@@ -6228,8 +6228,9 @@ function openPayForm(id,preOrderNo){
     basePrice:r?(Number(r.basePrice)||''):'',supplyPrice:r?(Number(r.supplyPrice)||''):'',invoicePrice:r?(Number(r.invoicePrice)||''):'',
     subtotal:r?(Number(r.subtotal)||0):0,refundBase:0,rebate:0,items:[],taxManual:!!(r&&r.taxManual),amountManual:!!id,
     refundManual:!!(r&&r.refundManual),
-    prodoNos:r&&r.prodoNos?(r.prodoNos.slice()):[],oemActualAmt:r?(Number(r.oemActualAmt)||0):'',oemTailManual:!!(r&&r.oemTailManual)};
-  if(r&&(payType(r)==='prepay'||payType(r)==='oempay')&&r.items&&r.items.length){
+    prodoNos:r&&r.prodoNos?(r.prodoNos.slice()):[],oemActualAmt:r?(Number(r.oemActualAmt)||0):'',oemTailManual:!!(r&&r.oemTailManual),
+    oemPrepaid:r?(Number(r.oemPrepaid)||0):0,oemTail:r?(Number(r.oemTail)||0):0,oemAmtManual:!!(r&&r.oemAmtManual)};
+  if(r&&(payType(r)==='prepay'||payType(r)==='oempay'||payType(r)==='oemtail')&&r.items&&r.items.length){
     PF.items=r.items.map(function(x){var c={};for(var k in x)c[k]=x[k];return c;});
     for(var qi=0;qi<PF.items.length;qi++){
       var qit=PF.items[qi];
@@ -6251,7 +6252,8 @@ function renderPayForm(){
   h+='<div class="fitem"><label>回款类型 <b>*</b></label><select data-k="type" onchange="payTypeChange(this)">'
     +'<option value="ship"'+(PF.type==='ship'?' selected':'')+'>已发货的回款</option>'
     +'<option value="prepay"'+(PF.type==='prepay'?' selected':'')+'>未发货的预付款</option>'
-    +'<option value="oempay"'+(PF.type==='oempay'?' selected':'')+'>OEM订单预付款</option></select></div>';
+    +'<option value="oempay"'+(PF.type==='oempay'?' selected':'')+'>OEM订单预付款</option>'
+    +'<option value="oemtail"'+(PF.type==='oemtail'?' selected':'')+'>OEM订单尾款</option></select></div>';
   h+='<div class="fgroup">客户信息</div>';
   h+='<div class="fitem"><label>客户分类 <b>*</b></label>'+payCatSelect(PF.cat)+'</div>';
   h+='<div class="fitem"><label>代理商 <b>*</b></label><input data-k="agentName" value="'+esc(PF.agentName)+'" list="dl_payAgent" oninput="payCustChg()"><datalist id="dl_payAgent">'+custDLHTML('agent',PF.cat)+'</datalist></div>';
@@ -6259,11 +6261,12 @@ function renderPayForm(){
   h+='<div class="fitem"><label>发票</label><select data-k="invoice">'
     +'<option value="否"'+(PF.invoice!=='是'?' selected':'')+'>否（未开票）</option>'
     +'<option value="是"'+(PF.invoice==='是'?' selected':'')+'>是（已开票）</option></select></div>';
-  h+=(PF.type==='ship')?payShipSecHTML():((PF.type==='oempay')?payOemSecHTML():payPreSecHTML());
+  h+=(PF.type==='ship')?payShipSecHTML():((PF.type==='oempay')?payOemSecHTML():((PF.type==='oemtail')?payOemTailSecHTML():payPreSecHTML()));
   document.getElementById('mBody').innerHTML=h;
   payYmFallback(PF.ym);
   if(PF.type==='ship'){payOrderPick();payShipFill();}
   else if(PF.type==='oempay'){payOemPick();payOemFill();}
+  else if(PF.type==='oemtail'){payOemPick();payOemTailFill();}
   else{payRenderItems();payPreTotals();}
 }
 /* Safari 不支持 month 输入时降级为 年/月 下拉 */
@@ -6299,6 +6302,7 @@ function payCustChg(){
   dl=document.getElementById('dl_payCust');if(dl)dl.innerHTML=custDLHTML('company',PF.cat,PF.agentName);
   if(PF.type==='ship')payOrderPick();
   else if(PF.type==='oempay'){payOemPick();payOemFill();}
+  else if(PF.type==='oemtail'){payOemPick();payOemTailFill();}
   else{payRefreshItemProds();payPolSoon();}
 }
 function payTypeChange(sel){
@@ -6465,7 +6469,8 @@ function payOemPick(){
 function payOemToggle(no){
   var i=(PF.prodoNos||[]).indexOf(no);
   if(i>=0)PF.prodoNos.splice(i,1);else PF.prodoNos.push(no);
-  payOemFill();
+  if(PF.type==='oemtail'){PF.oemAmtManual=false;PF.oemActualAmt='';payOemTailFill();}
+  else payOemFill();
 }
 /* 勾选订单后：带出客户信息、产品明细（计划数量/预付款）、预付款合计与回款金额 */
 function payOemFill(){
@@ -6540,6 +6545,92 @@ function selsProdOrders(nos){
 }
 function selsName(nos){var s=selsProdOrders(nos);return s.length?(s.length===1?(s[0].name||''):(s[0].name||'')+' 等'+s.length+'单'):'';}
 function selsQty(nos){var q=0;selsProdOrders(nos).forEach(function(o){q+=Number(o.qty)||0;});return q;}
+/* ---- OEM订单尾款：按产品匹配销售库存入库数量×订单单价算出库金额，尾款=出库金额−预付款 ---- */
+/* OEM产品订单没有pid字段，靠「产品名+规格」匹配产品档案；同名同规格多产品时优先同代理商 */
+function payOemPid(o){
+  if(!o)return '';
+  var list=(db.products||[]).filter(function(p){return (p.name||'')===(o.name||'')&&(p.spec||'')===(o.spec||'');});
+  if(!list.length)return '';
+  if(list.length>1&&o.agent){var a=list.filter(function(p){return (p.agent||'')===o.agent;});if(a.length)list=a;}
+  return list[0].id;
+}
+/* 该产品的销售库存入库数量（件，与订单数量同单位）：Σ(入库件数 + 入库零头盒/每件盒数) */
+function payOemInQty(o){
+  var pid=payOemPid(o);if(!pid)return 0;
+  var p=findProd(pid)||{},per=prodPerBox(p)||40,q=0;
+  (db.batches||[]).forEach(function(b){
+    if(b.pid!==pid)return;
+    q+=(Number(b.inBoxes)||0)+(Number(b.inUnits)||0)/per;
+  });
+  return r2(q);
+}
+/* 订单单价（元/件）＝订单金额 ÷ 计划数量 */
+function payOemUnit(o){var q=Number(o.qty)||0;return q>0?r2((Number(o.amount)||0)/q):0;}
+function payOemTailSecHTML(){
+  var h='';
+  h+='<div class="fgroup">关联产品订单（OEM）</div>';
+  h+='<div class="fitem full"><label>选择 OEM 产品订单（可勾选多张）</label>'
+    +'<input data-k="oemSearch" placeholder="搜索订单号 / 客户 / 产品" oninput="payOemPick()" style="width:100%">'
+    +'<div id="payOemOrderList" style="max-height:190px;overflow:auto;border:1px solid #e5e5ea;border-radius:8px;margin-top:6px;padding:4px"></div></div>';
+  h+='<div class="fitem full"><label>出库核算明细（数量按产品匹配销售库存入库，自动带出）</label><div id="payOemTailInfo" class="hint"></div></div>';
+  h+='<div class="fgroup">尾款核算（自动）</div>';
+  h+='<div class="fitem"><label>预付款合计（自动）</label><input data-k="oemPrepaid" readonly value="'+esc(PF.oemPrepaid||'')+'"></div>';
+  h+='<div class="fitem"><label>实际出库金额（自动，可手改）</label><input type="number" step="any" min="0" data-k="oemActualAmt" value="'+esc(PF.oemActualAmt)+'" oninput="payOemTailAmtInput(this)" title="自动＝实际入库数量×订单单价，可直接修改；清空恢复自动"><div class="hint">自动＝各订单入库数量 × 订单单价，可手改</div></div>';
+  h+='<div class="fitem"><label>尾款（元，自动＝出库金额−预付款）</label><input data-k="oemTail" readonly value="'+esc(PF.oemTail||'')+'"></div>';
+  h+='<div class="fgroup">回款信息</div>';
+  h+='<div class="fitem"><label>回款日期 <b>*</b></label><input type="date" data-k="payDate" value="'+esc(PF.payDate)+'"></div>';
+  h+='<div class="fitem"><label>回款金额（元，＝尾款）<b>*</b>'+payAmountTagHTML()+'</label><input type="number" step="any" min="0" data-k="amount" value="'+esc(PF.amount)+'" oninput="payAmountInput(this)" title="自动＝尾款，可手动修改"><div class="hint">自动＝尾款，可手动修改</div></div>';
+  h+='<div class="fitem full"><label>备注</label><textarea data-k="note">'+esc(PF.note)+'</textarea></div>';
+  return h;
+}
+/* 勾选订单后：带出客户信息、出库核算明细、预付款合计与尾款；金额默认＝尾款 */
+function payOemTailFill(){
+  var sels=[],pre=0,actual=0,rows='';
+  for(var i=0;i<(PF.prodoNos||[]).length;i++){
+    var o=(db.prodOrders||[]).filter(function(x){return x.no===PF.prodoNos[i];})[0];
+    if(!o)continue;
+    sels.push(o);
+    var inq=payOemInQty(o),unit=payOemUnit(o),amt=r2(inq*unit);
+    pre+=Number(o.prepaid)||0;actual+=amt;
+    rows+='<tr><td>'+esc(o.no||'')+'</td><td>'+esc(o.name||'')+'</td><td>'+esc(o.spec||'')+'</td>'
+      +'<td class="num-r">'+fmtN(Number(o.qty)||0)+'</td><td class="num-r">'+fmtM(unit)+'</td>'
+      +'<td class="num-r">'+(inq>0?fmtN(inq):'—')+'</td><td class="num-r">'+fmtM(amt)+'</td>'
+      +'<td class="num-r">'+fmtM(Number(o.prepaid)||0)+'</td></tr>';
+  }
+  pre=r2(pre);actual=r2(actual);
+  if(sels.length){
+    var f=sels[0];
+    setV('cat',f.custCat||'');setV('agentName',f.agent||'');setV('custName',f.custName||'');
+    PF.cat=f.custCat||'';PF.agentName=f.agent||'';PF.custName=f.custName||'';
+  }
+  if(PF.oemAmtManual&&PF.oemActualAmt!=='')actual=r2(parseFloat(PF.oemActualAmt)||0);
+  else PF.oemActualAmt=actual;
+  PF.oemPrepaid=pre;PF.oemTail=r2(Math.max(0,actual-pre));  /* 货未出够(出库金额≤预付)时不产生负尾款 */
+  PF.items=sels.map(function(o){var inq=payOemInQty(o),unit=payOemUnit(o);
+    return {cat:'OEM',pid:'',name:o.name||'',spec:o.spec||'',qty:inq,
+      basePrice:0,supplyPrice:0,invoicePrice:unit,subtotal:r2(inq*unit),refund:0,rebateOn:false,rebatePer:'',rebate:'',
+      gift:false,tipMode:'none',tipVal:0,tipAmt:0,prodoNo:o.no};});
+  var box=document.getElementById('payOemTailInfo');
+  if(box){
+    if(!sels.length)box.innerHTML='未选择产品订单';
+    else{
+      box.className='';
+      box.innerHTML='<table class="pay-info"><tr><th>订单号</th><th>产品</th><th>规格</th><th class="num-r">计划数量</th><th class="num-r">订单单价</th><th class="num-r">入库数量</th><th class="num-r">出库金额</th><th class="num-r">预付款</th></tr>'+rows+'</table>'
+        +'<div style="margin-top:6px">订单单价＝订单金额÷计划数量；入库数量按「产品名+规格」匹配销售库存入库记录汇总；实际出库金额可手动修改。</div>';
+    }
+  }
+  setV('oemPrepaid',pre||'');setV('oemActualAmt',PF.oemActualAmt||'');setV('oemTail',PF.oemTail||'');
+  if(!PF.amountManual){PF.amount=PF.oemTail;setV('amount',PF.amount||'');}
+  payAmountTagSync();
+}
+/* 出库金额手改：清空恢复自动，否则按手改值重算尾款（不再覆盖回款金额手改值） */
+function payOemTailAmtInput(el){
+  var v=parseFloat(el.value);
+  if(isNaN(v)||el.value===''){PF.oemAmtManual=false;PF.oemActualAmt='';payOemTailFill();return;}
+  PF.oemAmtManual=true;PF.oemActualAmt=r2(v);
+  PF.oemTail=r2(Math.max(0,PF.oemActualAmt-(Number(PF.oemPrepaid)||0)));setV('oemTail',PF.oemTail||'');
+  if(!PF.amountManual){PF.amount=PF.oemTail;setV('amount',PF.amount||'');payAmountTagSync();}
+}
 /* ---- 未发货预付款 ---- */
 function payPreSecHTML(){
   var h='';
@@ -6959,6 +7050,7 @@ function payAmountInput(el){
     PF.amountManual=false;
     if(PF.type==='ship'){if(PF.subtotal)setV('amount',PF.subtotal);}
     else if(PF.type==='oempay'){setV('amount',PF.oemPrepaid||'');}
+    else if(PF.type==='oemtail'){setV('amount',PF.oemTail||'');}
     else payPreTotals();
     payAmountTagSync();return;
   }
@@ -6996,7 +7088,7 @@ function savePayForm(id){
   }else{
     rec.shipNo='';rec.items=[];rec.rebate=0;
     for(var i=0;i<PF.items.length;i++){
-      var it=PF.items[i];if(!it.pid&&!(PF.type==='oempay'&&it.prodoNo))continue;
+      var it=PF.items[i];if(!it.pid&&!((PF.type==='oempay'||PF.type==='oemtail')&&it.prodoNo))continue;
       rec.items.push({cat:it.cat||'',pid:it.pid||'',name:it.name,spec:it.spec,qty:Number(it.qty)||0,basePrice:Number(it.basePrice)||0,
         supplyPrice:Number(it.supplyPrice)||0,invoicePrice:Number(it.invoicePrice)||0,subtotal:Number(it.subtotal)||0,subManual:!!it.subManual,
         refund:Number(it.refund)||0,rebateOn:!!it.rebateOn,rebatePer:Number(it.rebatePer)||0,rebate:Number(it.rebate)||0,
@@ -7008,13 +7100,14 @@ function savePayForm(id){
     }
     rec.rebate=r2(rec.rebate);
     rec.refund=parseFloat(formVal('refund'))||0;
-    if(PF.type==='oempay'){
+    if(PF.type==='oempay'||PF.type==='oemtail'){
       rec.prodoNos=(PF.prodoNos||[]).slice();
       rec.oemPrepaid=Number(PF.oemPrepaid)||0;
       rec.oemActualAmt=Number(PF.oemActualAmt)||0;
       rec.oemTail=Number(PF.oemTail)||0;
       rec.oemShipNo=PF.oemShipNo||'';
       rec.name=selsName(PF.prodoNos);rec.spec='';rec.qty=selsQty(PF.prodoNos);
+      if(PF.type==='oemtail')rec.oemAmtManual=!!PF.oemAmtManual;
     }
   }
   if(id){var o=db.payments.filter(function(x){return x.id===id;})[0];if(o){for(var k in rec)o[k]=rec[k];touch(o);}}
