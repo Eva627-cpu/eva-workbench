@@ -140,6 +140,10 @@ tbody tr.grp-first td{border-top:0}
 tbody tr.grp-last td{border-bottom:0}
 /* 明细内容完整单行显示，行高统一；超宽表格由横向滚动查看 */
 .tbl-scroll th,.tbl-scroll td{white-space:nowrap;word-break:normal;overflow-wrap:normal}
+/* 金额列：表头/数据/合计统一靠右对齐（所有模块明细列表） */
+th.num-r,td.num-r{text-align:right}
+th.num-r input,td.num-r input{text-align:right}
+th.num-r .flt,td.num-r .flt{margin-left:4px}
 /* 手机端明细表列宽再压缩：padding/字号收紧（冻结列的固定 px 宽度由 inline style 控制，不受影响） */
 @media(max-width:560px){
   .tbl-scroll th,.tbl-scroll td{padding:4px 5px;font-size:12px}
@@ -381,6 +385,8 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .pw-tbl .pw-day{text-align:center}
 .pw-tbl .pw-day .pw-tnow{display:block;font-style:normal;font-size:10px;font-weight:700;letter-spacing:1px;opacity:.9}
 .pw-tbl td.pw-cell{text-align:left;padding:3px 4px;white-space:normal}
+/* 挂网价/底价为金额列，靠右对齐 */
+.pw-tbl th.pw-c3,.pw-tbl td.pw-c3,.pw-tbl th.pw-c4,.pw-tbl td.pw-c4{text-align:right}
 .pw-tbl .pw-today{background:var(--accent-soft)}
 .pw-tbl thead th.pw-today{background:var(--accent-g2);color:#fff}
 /* 维价输入框：用 textarea 自适应高度，长文本（多行）也能完整显示，不再被单行输入框截断 */
@@ -946,7 +952,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261214a',_verChecking=false;
+var APP_VER='20261214b',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1418,6 +1424,16 @@ function natCmp(a,b){
   return ra.length-rb.length;
 }
 function dateDescCmp(a,b){return (a||'')>(b||'')?-1:((a||'')<(b||'')?1:0);}
+/* 金额列自动识别（表头/数据/合计靠右）：列定义可显式 money:true / money:false 覆盖 */
+function isMoneyCol(c){
+  if(!c)return false;
+  if(c.money===true)return true;
+  if(c.money===false||c.noMoney)return false;
+  var l=String(c.label||''),k=String(c.key||'');
+  if(/(日期|时间|年月|年\/月|单号|编号|名称|规格|批号|状态|备注|方式|数量|件数|盒数|比例|率|%|天数|人数)/.test(l))return false;
+  if(/(金额|小计|返利|返款|提点|税金|税额|底价|供货价|开票价|单价|价格|价款|合计|净额|余额|应收|已收|未收|费用|成本|毛利|付款|回款)/.test(l))return true;
+  return /(price|amount|amt|subtotal|rebate|refund|tax|fee|cost|money|total|balance)/i.test(k);
+}
 /* 取列的显示值（去掉 HTML 标签，用于筛选匹配） */
 function colVal(col,row){
   var v=col.fmt?col.fmt(row):row[col.key];
@@ -1485,7 +1501,8 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
   function stkCls(c){return hasStk?(colStk(c)?' stk':''):(c===firstStk?' stk stk-1':'');}
   for(var i=0;i<cols.length;i++){
     var on=st[cols[i].key]?' on':'';
-    h+='<th data-col="'+(i+seqOff)+'"'+(hasStk&&colStk(i)?' class="stk"'+stkStyle(i):(i===firstStk&&!hasStk?' class="stk stk-1"':''))+'>'+cols[i].label+' <span class="flt'+on+'" onclick="openColFilter(\''+mod+'\',\''+cols[i].key+'\',this)" title="筛选">▾</span></th>';
+    var mc=isMoneyCol(cols[i])?' num-r':'';
+    h+='<th data-col="'+(i+seqOff)+'"'+(hasStk&&colStk(i)?' class="stk'+mc+'"'+stkStyle(i):((i===firstStk&&!hasStk)?' class="stk stk-1'+mc+'"':(mc?' class="num-r"':'')))+'>'+cols[i].label+' <span class="flt'+on+'" onclick="openColFilter(\''+mod+'\',\''+cols[i].key+'\',this)" title="筛选">▾</span></th>';
   }
   if(actionsFn)h+='<th data-col="'+(cols.length+seqOff)+'" style="width:130px">操作</th>';
   h+='</tr></thead><tbody>';
@@ -1505,11 +1522,11 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
       else if(!grouped)h+=(noStick?'<td data-col="0">'+rn+'</td>':'<td data-col="0" class="stk stk-seq">'+rn+'</td>');
     }
     for(var c=0;c<cols.length;c++){
-      var cc=cols[c],sc=stkCls(c),sty=(hasStk&&colStk(c))?stkStyle(c):'';
+      var cc=cols[c],sc=stkCls(c),sty=(hasStk&&colStk(c))?stkStyle(c):'',mc=isMoneyCol(cc)?' num-r':'';
       if(grouped&&gsame[gg][c]){
-        if(first)h+='<td data-col="'+(c+seqOff)+'"'+(sc?' class="mg'+sc+'"'+sty:'')+' rowspan="'+gcnt[gg]+'">'+ccell(r,c)+'</td>';
+        if(first)h+='<td data-col="'+(c+seqOff)+'" class="'+((sc?'mg'+sc:'mg')+mc).trim()+'"'+sty+' rowspan="'+gcnt[gg]+'">'+ccell(r,c)+'</td>';
       }else{
-        h+='<td data-col="'+(c+seqOff)+'"'+(sc?' class="'+sc.slice(1)+'"'+sty:'')+'>'+ccell(r,c)+'</td>';
+        h+='<td data-col="'+(c+seqOff)+'"'+((sc||mc)?' class="'+((sc?sc.slice(1):'')+mc).trim()+'"':'')+sty+'>'+ccell(r,c)+'</td>';
       }
     }
     if(actionsFn)h+='<td data-col="'+(cols.length+seqOff)+'" class="act">'+actionsFn(rows[r])+'</td>';
@@ -1519,7 +1536,8 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
   if(!noSeq)h+=(noStick?'<td><b>合计</b></td>':'<td class="stk stk-seq"><b>合计</b></td>');
   var fcol=0;
   for(var c2=0;c2<cols.length;c2++){
-    var cf=cols[c2],tf=(hasStk&&colStk(c2))?(' class="stk"'+stkStyle(c2)):(fcol===firstStk&&!hasStk?' class="stk stk-1"':'');
+    var cf=cols[c2],mfc=isMoneyCol(cf)?' num-r':'';
+    var tf=(hasStk&&colStk(c2))?(' class="stk'+mfc+'"'+stkStyle(c2)):((fcol===firstStk&&!hasStk)?' class="stk stk-1'+mfc+'"':(mfc?' class="num-r"':''));
     if(cf.sum===true)h+='<td'+tf+'><b>'+fmtN(sumCol(rows,cf.key))+'</b></td>';
     else if(cf.sumFn)h+='<td'+tf+'><b>'+cf.sumFn(rows)+'</b></td>';
     else if(fcol===firstStk)h+='<td'+tf+'>共 '+rows.length+' 条</td>';
@@ -2056,21 +2074,21 @@ function obPageHTML(r,rows,pi,pn,sub,total){
     +'<table class="ob-tbl"><colgroup>'
     +'<col style="width:14.59%"><col style="width:9.95%"><col style="width:10.61%"><col style="width:6.37%"><col style="width:4.90%"><col style="width:4.88%">'
     +'<col style="width:6.63%"><col style="width:7.16%"><col style="width:9.68%"><col style="width:8.36%"><col style="width:8.36%"><col style="width:8.49%">'
-    +'</colgroup><thead><tr><th>药品通用名称</th><th>批准文号</th><th>规格</th><th>件装量</th><th>剂型</th><th>单位</th><th>数量</th><th>单价</th><th>金额</th><th>批号</th><th>生产日期</th><th>有效期至</th></tr></thead><tbody>';
+    +'</colgroup><thead><tr><th>药品通用名称</th><th>批准文号</th><th>规格</th><th>件装量</th><th>剂型</th><th>单位</th><th>数量</th><th class="num-r">单价</th><th class="num-r">金额</th><th>批号</th><th>生产日期</th><th>有效期至</th></tr></thead><tbody>';
   for(var i=0;i<OB_PPAGE;i++){
     var row=rows[pi*OB_PPAGE+i];
     if(row&&row.name){
       var amt=obAmtOf(row);
       h+='<tr><td>'+esc(row.name)+'</td><td>'+obApproveNL(row.approveNo)+'</td><td>'+esc(row.spec||'')+'</td>'
         +'<td>'+esc(row.pack||'')+'</td><td>'+esc(row.dosage||'')+'</td><td>'+esc(row.unit||'盒')+'</td>'
-        +'<td>'+esc(row.qty||'')+'</td><td>'+fmtM(row.price)+'</td>'
-        +'<td>'+fmtM(amt)+'</td><td>'+esc(row.batchNo||'')+'</td><td>'+esc(row.prodDate||'')+'</td><td>'+esc(row.expire||'')+'</td></tr>';
+        +'<td>'+esc(row.qty||'')+'</td><td class="num-r">'+fmtM(row.price)+'</td>'
+        +'<td class="num-r">'+fmtM(amt)+'</td><td>'+esc(row.batchNo||'')+'</td><td>'+esc(row.prodDate||'')+'</td><td>'+esc(row.expire||'')+'</td></tr>';
     }else{
-      h+='<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>';
+      h+='<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="num-r"></td><td class="num-r"></td><td></td><td></td><td></td></tr>';
     }
   }
   h+='</tbody><tfoot><tr><td colspan="9">金额合计大写：'+numCNY(total)+'　总计：'+fmtM(total)+' 元</td>'
-    +'<td>本页小计</td><td colspan="2">'+fmtM(sub)+'</td></tr></tfoot></table>'
+    +'<td>本页小计</td><td colspan="2" class="num-r">'+fmtM(sub)+'</td></tr></tfoot></table>'
     +'<div class="ob-foot">'
     +'<div class="frow"><span>销售员 '+esc(st.sale||'')+'</span><span>开票员 '+esc(st.ticket||'')+'</span><span>发货员 '+esc(st.shipper||'')+'</span><span>复核员 '+esc(st.check||'')+'</span></div>'
     +'<div>生产企业（上市许可持有人）：'+OB_COMPANY+'</div>'
@@ -2162,8 +2180,8 @@ function obRowHTML(i,r){
     +'<td><input value="'+v(r.dosage)+'" onchange="obRowSet('+i+',\'dosage\',this.value)"></td>'
     +'<td style="min-width:44px"><input value="'+v(r.unit||'盒')+'" onchange="obRowSet('+i+',\'unit\',this.value)"></td>'
     +'<td><input type="number" min="1" step="1" value="'+v(r.qty)+'" oninput="obRowQty('+i+',this.value)" placeholder="整数"></td>'
-    +'<td><input type="number" step="0.001" value="'+v(r.price)+'" oninput="obRowPrice('+i+',this.value)"></td>'
-    +'<td><span class="ob-amt" id="ob_amt'+i+'">'+(obAmtOf(r)>0?fmtM(obAmtOf(r)):'')+'</span></td>'
+    +'<td class="num-r"><input type="number" step="0.001" value="'+v(r.price)+'" oninput="obRowPrice('+i+',this.value)"></td>'
+    +'<td class="num-r"><span class="ob-amt" id="ob_amt'+i+'">'+(obAmtOf(r)>0?fmtM(obAmtOf(r)):'')+'</span></td>'
     +'<td><input list="ob_dlb'+i+'" value="'+v(r.batchNo)+'" onchange="obRowBatch('+i+',this.value)">'+dlB+'</td>'
     +'<td><input list="ob_dlp'+i+'" value="'+v(r.prodDate)+'" onchange="obRowProdDate('+i+',this.value)">'+dlP+'</td>'
     +'<td><input list="ob_dle'+i+'" value="'+v(r.expire)+'" onchange="obRowSet('+i+',\'expire\',this.value)">'+dlE+'</td>'
@@ -2193,7 +2211,7 @@ function renderPrint(box){
     +'<div><label>发货员</label><input value="'+esc(st.shipper||'')+'" onchange="obStaffSet(\'shipper\',this.value)"></div>'
     +'<div><label>复核员</label><input value="'+esc(st.check||'')+'" onchange="obStaffSet(\'check\',this.value)"></div>'
     +'</div>';
-  h+='<div class="ob-rows-wrap"><table class="ob-rows"><thead><tr><th>药品通用名称</th><th>批准文号</th><th>规格</th><th>件装量</th><th>剂型</th><th>单位</th><th>数量</th><th>单价</th><th>金额</th><th>批号</th><th>生产日期</th><th>有效期至</th><th></th></tr></thead><tbody>';
+  h+='<div class="ob-rows-wrap"><table class="ob-rows"><thead><tr><th>药品通用名称</th><th>批准文号</th><th>规格</th><th>件装量</th><th>剂型</th><th>单位</th><th>数量</th><th class="num-r">单价</th><th class="num-r">金额</th><th>批号</th><th>生产日期</th><th>有效期至</th><th></th></tr></thead><tbody>';
   for(var i=0;i<OB.rows.length;i++)h+=obRowHTML(i,OB.rows[i]);
   h+='</tbody></table></div>'
     +'<div style="margin-top:10px;display:flex;gap:10px;align-items:center"><button class="btn sm" onclick="obRowAdd()">＋ 添加产品行</button>'
@@ -2205,13 +2223,13 @@ function renderPrint(box){
   h+='<div class="card" id="obPrevCard"><div class="card-hd"><h3><span class="hd-ic">👁️</span>打印预览（24cm×14cm）</h3><div class="sp"><span class="tag" id="obPrevTag">'+(pvRec?('当前预览：'+esc(pvRec.no||'')+(pvRec.custName?' · '+esc(pvRec.custName):'')):'当前预览：编辑中单据')+'</span></div></div><div class="card-bd ob-prev" id="obPreview">'+obPagesHTML(pvRec||OB)+'</div></div>';
   /* 已开单据：点击行 → 上方预览显示该笔出库单 */
   var list=(db.outbounds||[]).slice().sort(function(a,b){return String(b.no||'')<String(a.no||'')?-1:1;});
-  h+='<div class="card"><div class="card-hd"><h3><span class="hd-ic">📄</span>已开出库单</h3><div class="sp"><span class="tag">共 '+list.length+' 张 · 点击行在上方预览</span></div></div><div class="card-bd"><div class="tbl-wrap"><div class="tbl-scroll"><table class="tbl" id="obListTbl"><thead><tr><th>单号</th><th>发货日期</th><th>收货单位</th><th>品种数</th><th>总计金额</th><th>页数</th><th>操作</th></tr></thead><tbody>';
+  h+='<div class="card"><div class="card-hd"><h3><span class="hd-ic">📄</span>已开出库单</h3><div class="sp"><span class="tag">共 '+list.length+' 张 · 点击行在上方预览</span></div></div><div class="card-bd"><div class="tbl-wrap"><div class="tbl-scroll"><table class="tbl" id="obListTbl"><thead><tr><th>单号</th><th>发货日期</th><th>收货单位</th><th>品种数</th><th class="num-r">总计金额</th><th>页数</th><th>操作</th></tr></thead><tbody>';
   if(!list.length)h+='<tr><td colspan="7" style="text-align:center;color:var(--sub);padding:14px">还没有开出库单，在上方填写后点「保存」</td></tr>';
   for(var j=0;j<list.length;j++){
     var r=list[j],pn2=Math.max(1,Math.ceil((r.rows||[]).filter(function(x){return x&&x.name;}).length/OB_PPAGE));
     h+='<tr'+((j+1)%2===0?' class="z2"':'')+' onclick="obPreviewRow(\''+r.id+'\',this)" style="cursor:pointer"><td>'+esc(r.no)+(r.pair==='neg'?' <span class="tag c3">差价</span>':'')+'</td><td>'+esc(r.shipDate||'')+'</td><td>'+esc(r.custName||'')+'</td>'
       +'<td>'+((r.rows||[]).filter(function(x){return x&&x.name;}).length)+'</td>'
-      +'<td>'+fmtM(obTotalOf(r))+'</td><td>'+pn2+'</td>'
+      +'<td class="num-r">'+fmtM(obTotalOf(r))+'</td><td>'+pn2+'</td>'
       +'<td onclick="event.stopPropagation()">'
       +'<button class="btn ghost sm" onclick="obLoad(\''+r.id+'\');obDoPrint()">打印</button> '
       +'<button class="btn ghost sm" onclick="obExportExcelById(\''+r.id+'\')">导出</button> '
@@ -3216,7 +3234,7 @@ function prodOverviewHTML(){
   });
   var opt=yc.years.map(function(yy){return '<option'+(yy===y?' selected':'')+'>'+yy+'</option>';}).join('');
   var h='<div class="dyn-tool"><label>年份</label><select onchange="prodYearSel(this)">'+opt+'</select><span class="sub2">'+y+' 年合计 <b>'+fmtN(grand)+'</b> 件</span></div>';
-  h+='<div class="tbl-wrap"><div class="tbl-scroll"><table class="pov-tbl"><thead><tr><th style="width:38px">序号</th><th>产品名称</th><th>产品规格</th><th style="width:70px">供货价</th><th style="width:80px">年销量(件)</th><th style="width:72px">订单件数</th><th style="width:92px">库存</th></tr></thead><tbody>';
+  h+='<div class="tbl-wrap"><div class="tbl-scroll"><table class="pov-tbl"><thead><tr><th style="width:38px">序号</th><th>产品名称</th><th>产品规格</th><th style="width:70px" class="num-r">供货价</th><th style="width:80px">年销量(件)</th><th style="width:72px">订单件数</th><th style="width:92px">库存</th></tr></thead><tbody>';
   for(var r=0;r<list.length;r++){
     var o2=list[r];
     var sold=(o2.ysold>0&&o2.widx>=0)
@@ -3226,7 +3244,7 @@ function prodOverviewHTML(){
       +'<td><span class="pov-agent">'+esc(String(o2.agent||'').trim()||'未关联代理商')+'</span>'
       +'<span class="pov-name">'+esc(o2.name)+'</span></td>'
       +'<td>'+esc(o2.spec)+'</td>'
-      +'<td>'+(Number(o2.supplyPrice)>0?fmtM(o2.supplyPrice):'—')+'</td>'
+      +'<td class="num-r">'+(Number(o2.supplyPrice)>0?fmtM(o2.supplyPrice):'—')+'</td>'
       +'<td>'+sold+'</td>'
       +'<td title="'+o2.orders+' 笔产品订单，合计 '+fmtN(o2.qty)+' 件">'+(o2.qty>0?fmtN(o2.qty):'—')+'</td>'
       +'<td>'+povStockTxt(o2.stock,o2.per)+'</td></tr>';
@@ -6354,7 +6372,7 @@ function payShipFill(){
       var sp=Number(o.supplyPrice)||0;
       var st=r2(ip*q),rb=r2((ip-sp)*q),tx=payTaxCalc(ip,sp,q);
       qty+=q;sub+=st;rf+=rb;tax+=tx;
-      rows.push('<tr><td>'+esc(p.name||o.prodLabel)+'</td><td>'+esc(p.spec||'')+'</td><td>'+q+'</td><td>'+fmtM(o.basePrice)+'</td><td>'+fmtM(sp)+'</td><td>'+fmtM(ip)+'</td><td>'+fmtM(st)+'</td><td>'+fmtM(rb)+'</td></tr>');
+      rows.push('<tr><td>'+esc(p.name||o.prodLabel)+'</td><td>'+esc(p.spec||'')+'</td><td>'+q+'</td><td class="num-r">'+fmtM(o.basePrice)+'</td><td class="num-r">'+fmtM(sp)+'</td><td class="num-r">'+fmtM(ip)+'</td><td class="num-r">'+fmtM(st)+'</td><td class="num-r">'+fmtM(rb)+'</td></tr>');
     }
   }
   if(first){
@@ -6366,7 +6384,7 @@ function payShipFill(){
   if(!PF.taxManual)PF.tax=r2(tax);
   setV('tax',PF.tax||'');
   box.className='';
-  box.innerHTML='<table class="pay-info"><tr><th>产品名称</th><th>规格</th><th>数量（盒）</th><th>底价</th><th>供货价</th><th>开票价</th><th>小计</th><th>返款</th></tr>'
+  box.innerHTML='<table class="pay-info"><tr><th>产品名称</th><th>规格</th><th>数量（盒）</th><th class="num-r">底价</th><th class="num-r">供货价</th><th class="num-r">开票价</th><th class="num-r">小计</th><th class="num-r">返款</th></tr>'
     +rows.join('')+'</table>';
   payShipCalc();
   if(!PF.amountManual){PF.amount=PF.subtotal||0;setV('amount',PF.subtotal||'');}
@@ -7472,16 +7490,16 @@ function renderPolicySettle(){
   if(!s.rows.length)h+='<div class="empty">该区间内没有符合条件的回款</div>';
   else{
     h+='<div class="tbl-wrap"><table class="wd-tbl" style="width:100%;font-size:12.5px"><thead><tr>'
-      +'<th>回款日期</th><th>发货单号</th><th>产品名称</th><th>回款金额</th><th>返利</th><th>返款</th><th>净额</th></tr></thead><tbody>';
+      +'<th>回款日期</th><th>发货单号</th><th>产品名称</th><th class="num-r">回款金额</th><th class="num-r">返利</th><th class="num-r">返款</th><th class="num-r">净额</th></tr></thead><tbody>';
     for(var i=0;i<s.rows.length;i++){
       var p=s.rows[i],its=payItems(p),ns=[];
       for(var j=0;j<its.length;j++)if(its[j].name)ns.push(its[j].name);
       var net=(Number(p.amount)||0)-(Number(p.rebate)||0)-(Number(p.refund)||0);
       h+='<tr><td>'+esc(p.payDate||'—')+'</td><td class="mono">'+esc(payShipNo(p)||'—')+'</td><td>'+esc(ns.join('、')||p.name||'—')+'</td>'
-        +'<td>'+fmtM(p.amount)+'</td><td>'+(Number(p.rebate)?'−'+fmtM(p.rebate):'—')+'</td>'
-        +'<td>'+(Number(p.refund)?'−'+fmtM(p.refund):'—')+'</td><td><b>'+fmtM(net)+'</b></td></tr>';
+        +'<td class="num-r">'+fmtM(p.amount)+'</td><td class="num-r">'+(Number(p.rebate)?'−'+fmtM(p.rebate):'—')+'</td>'
+        +'<td class="num-r">'+(Number(p.refund)?'−'+fmtM(p.refund):'—')+'</td><td class="num-r"><b>'+fmtM(net)+'</b></td></tr>';
     }
-    h+='</tbody><tfoot><tr><td colspan="3"><b>合计</b></td><td><b>'+fmtM(s.gross)+'</b></td><td><b>−'+fmtM(s.rebate)+'</b></td><td><b>−'+fmtM(s.refund)+'</b></td><td><b>'+fmtM(s.net)+'</b></td></tr></tfoot></table></div>';
+    h+='</tbody><tfoot><tr><td colspan="3"><b>合计</b></td><td class="num-r"><b>'+fmtM(s.gross)+'</b></td><td class="num-r"><b>−'+fmtM(s.rebate)+'</b></td><td class="num-r"><b>−'+fmtM(s.refund)+'</b></td><td class="num-r"><b>'+fmtM(s.net)+'</b></td></tr></tfoot></table></div>';
   }
   if(r.note)h+='<div class="hint" style="margin-top:10px">备注：'+esc(r.note)+'</div>';
   document.getElementById('wdTitle').textContent='阶段性返点结算 · '+(r.prodName||'');
