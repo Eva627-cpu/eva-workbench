@@ -952,7 +952,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261214d',_verChecking=false;
+var APP_VER='20261214e',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2932,7 +2932,9 @@ function todoRowHTML(it,td,showDel){
       +(it.hm?'<b class="sch-hm">'+it.hm+'</b>':'')
       +'<span class="tag '+it.cls+'">'+it.src+'</span> '
       +(it.label?'<span class="tag ev">'+esc(it.label)+'</span> ':'')
-      +'<span style="cursor:pointer" onclick="cur=\''+it.go+'\';render()" title="点击进入'+(TODO_GO[it.go]||'')+'">'+esc(it.txt)+'</span>'
+      +(it.src==='待办'
+        ?'<span style="cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px" onclick="editTodoBoard(\''+it.id+'\')" title="点击编辑待办的内容与日期">'+esc(it.txt)+'</span>'
+        :'<span style="cursor:pointer" onclick="cur=\''+it.go+'\';render()" title="点击进入'+(TODO_GO[it.go]||'')+'">'+esc(it.txt)+'</span>')
     +'</span>'
     +(late?'<span class="tag warn">逾期</span>':'<span class="todo-meta">'+dtTxt+'</span>')
     +(showDel&&it.src==='待办'?'<span class="todo-del" onclick="delTodo(\''+it.id+'\')">删除</span>':'')
@@ -3130,6 +3132,24 @@ function openTodoForm(id,ds){
     if(id){var o=(db.todos||[]).filter(function(t){return t.id===id;})[0];o.text=v.text;o.date=v.date;touch(o);}
     else{(db.todos||(db.todos=[])).push({id:uid(),text:v.text,date:v.date,done:false,doneDate:''});}
     save();closeModal();dashDay(v.date);
+  });
+}
+/* 首页「待办事项」卡：点击待办正文编辑内容与日期（正文改后日程由 parseSched 自动重展开） */
+function editTodoBoard(id){
+  var r=(db.todos||[]).filter(function(t){return t.id===id;})[0];
+  if(!r)return;
+  closeWaveDetail();
+  openForm('编辑待办',[
+    {key:'text',label:'待办内容',required:true,full:true,type:'textarea',hint:'正文含日期/时间（如「一周后到厂」「到厂后40天出货」）会自动生成对应日程'},
+    {key:'date',label:'日期（写入日/基准日）',type:'date',required:true,hint:'写在哪天即哪天为基准；正文无时间词时日程就落这天'}
+  ],{text:r.text||'',date:r.date||today()},function(v){
+    var txt=String(v.text||'').trim();
+    if(!txt){alert('请填写待办内容');return;}
+    var changed=(r.text!==txt)||(r.date!==v.date);
+    r.text=txt;r.date=v.date;
+    /* 内容或基准日真的变了：旧的事件打卡下标会错位，清空重来；没改则保留打卡状态 */
+    if(changed){r.evDone=[];r.done=false;r.doneDate='';}
+    touch(r);save();closeModal();render();
   });
 }
 function dayToggleTodo(id,ds,evIdx){toggleTodo(id,evIdx);dashDay(ds);}
