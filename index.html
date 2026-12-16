@@ -956,7 +956,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261216f',_verChecking=false;
+var APP_VER='20261216g',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1407,7 +1407,13 @@ function toolBar(btns){
 function sumCol(rows,key){var s=0;for(var i=0;i<rows.length;i++)s+=Number(rows[i][key])||0;return s;}
 
 /* ================= 通用智能表格（自动序号 / 列筛选 / 合计行 / 排序辅助） ================= */
-var PROD_CAT_ORDER={'自销':0,'OEM':1};
+/* 产品分类：自销 → 事业部 → OEM（事业部位于两者中间）；产品档案页签、各表单下拉与导入校验统一取此处 */
+var PROD_CATS=['自销','事业部','OEM'];
+var PROD_CAT_ORDER={'自销':0,'事业部':1,'OEM':2};
+function prodCatOpts(){return PROD_CATS.map(function(c){return {v:c,t:c};});}
+function prodCatValid(c){return PROD_CATS.indexOf(c)>=0;}
+function prodTabOf(p){return p&&p.cat==='事业部'?'事业部':(p&&p.cat==='OEM'?'OEM':'自销');}
+var PROD_TAB_MODS={'自销':'prod','事业部':'prodsy','OEM':'prodoem'};
 var colFilterState={},colFilterData={},_colFltEl=null;
 /* 中文按拼音（首字母）排序：复用同一个 Collator（localeCompare 带 locale 参数每次都要新建校序器，排序时开销大） */
 var _COL=null;
@@ -1809,7 +1815,7 @@ function sortDateAgentCust(rows,dateKey,agFn,cuFn){
   });
   return rows;
 }
-/* 按产品分类（自销→OEM）排序 */
+/* 按产品分类（自销→事业部→OEM）排序 */
 function prodCatIdx(c){return PROD_CAT_ORDER[c]!==undefined?PROD_CAT_ORDER[c]:9;}
 function custCatIdx(c){return CAT_ORDER[c]!==undefined?CAT_ORDER[c]:9;}
 /* 产品明细比较：产品名称拼音 → 规格数字小到大 */
@@ -3376,6 +3382,7 @@ function pwFindProd(name,spec){
     var p=db.products[i];
     if(String(p.name||'').trim()!==name)continue;
     if(pwNormSpec(p.spec)!==ns)continue;
+    if(p.cat==='事业部')continue;
     if(p.cat==='自销')return p;
     if(!hit)hit=p;
   }
@@ -3387,7 +3394,7 @@ function pwRows(){
   var list=povAgg(),idx={},used={},out=[],i;
   for(i=0;i<list.length;i++){
     var o=list[i];
-    if(o.cat==='OEM')continue;
+    if(o.cat==='OEM'||o.cat==='事业部')continue;
     idx[o.name+'|'+pwNormSpec(o.spec)]=o;
   }
   for(i=0;i<PW_PRODS.length;i++){
@@ -3420,6 +3427,7 @@ function pwYearSold(name,spec,y,yc){
     var p=db.products[i];
     if(String(p.name||'').trim()!==name)continue;
     if(pwNormSpec(p.spec)!==ns)continue;
+    if(p.cat==='事业部')continue;
     tot+=Math.floor((yc.map[p.id+'|'+y]||0)/prodPerBox(p));
   }
   return tot;
@@ -4399,7 +4407,7 @@ function renderStock(c){
     document.getElementById('stockSearch').oninput=debounce(drawStock);
   });
 }
-/* 库存排序：产品分类（自销→OEM）→ 客户分类（省总→大包商→零散）→ 代理商首字母 → 产品名称首字母 → 规格（数字小→大）→ 批号（数字小→大）
+/* 库存排序：产品分类（自销→事业部→OEM）→ 客户分类（省总→大包商→零散）→ 代理商首字母 → 产品名称首字母 → 规格（数字小→大）→ 批号（数字小→大）
    未关联代理商/客户分类的排该段最后 */
 function stockSort(rows){
   return rows.slice().sort(function(a,b){
@@ -4451,12 +4459,12 @@ function drawStock(){
     return actB(r.id,'openInForm','delBatch');
   },drawStock);
 }
-/* 产品表单：自销→底价；OEM→供货价+开票价+销售合同到期日（选择分类后动态切换） */
+/* 产品表单：自销/事业部→底价；OEM→供货价+开票价+销售合同到期日（选择分类后动态切换） */
 function openProdForm(id){
   var r=id?findProd(id):null;
   var curCat=r?(r.custCat||''):'',curAg=r?r.agent:'';
   var fields=[
-    {key:'cat',label:'产品分类',type:'select',required:true,options:[{v:'自销',t:'自销'},{v:'OEM',t:'OEM'}],onchange:'prodCatChange'},
+    {key:'cat',label:'产品分类',type:'select',required:true,options:prodCatOpts(),onchange:'prodCatChange'},
     {key:'custCat',label:'客户分类',type:'select',onchange:'prodCustCatChg',options:[{v:'省总',t:'省总'},{v:'大包商',t:'大包商'},{v:'零散客户',t:'零散客户'}]},
     {key:'agent',label:'代理商',datalist:function(){return custDLOpts('agent',curCat);},oninput:'prodAgentChg'},
     {key:'custName',label:'客户名称',datalist:function(){return custDLOpts('company',curCat,curAg);}},
@@ -4471,13 +4479,13 @@ function openProdForm(id){
     {key:'netPrice',label:'挂网价格',type:'number'},
     {key:'contractEnd',label:'销售合同到期日',type:'date',hint:'仅 OEM 产品填写；到期前 30 天左侧导览「资料库」会显示提醒数字，并可在本产品「资料」里上传合同电子版'}
   ];
-  var vals=r?{cat:(r.cat==='自销'||r.cat==='OEM')?r.cat:'',custCat:r.custCat,agent:r.agent,custName:r.custName,name:r.name,spec:r.spec,brand:r.brand,approveNo:r.approveNo,dosage:r.dosage,basePrice:r.basePrice,supplyPrice:r.supplyPrice,invoicePrice:r.invoicePrice,netPrice:r.netPrice,contractEnd:r.contractEnd}:{};
+  var vals=r?{cat:prodCatValid(r.cat)?r.cat:'',custCat:r.custCat,agent:r.agent,custName:r.custName,name:r.name,spec:r.spec,brand:r.brand,approveNo:r.approveNo,dosage:r.dosage,basePrice:r.basePrice,supplyPrice:r.supplyPrice,invoicePrice:r.invoicePrice,netPrice:r.netPrice,contractEnd:r.contractEnd}:{};
   openForm(id?'编辑产品':'新增产品',fields,vals,function(v){
     if(!v.cat){markErr('cat');alert('请选择产品分类');return;}
     // 件装量：取规格最后一组数（如 12*2*300 → 300盒/件），无法识别时沿用原值/默认40
     v.perBox=parsePerBox(v.spec)||((r&&r.perBox)||40);
     if(!v.safeStock)v.safeStock=0;
-    if(v.cat!=='OEM')v.contractEnd='';   // 自销产品不签销售合同，清空到期日避免残留
+    if(v.cat!=='OEM')v.contractEnd='';   // 非 OEM 产品不签销售合同，清空到期日避免残留
     if(id){var o=findProd(id);for(var k in v)o[k]=v[k];touch(o);}
     else{v.id=uid();v.created=today();db.products.push(v);}
     save();closeModal();render();
@@ -4523,7 +4531,7 @@ function openInForm(bid){
   var b=bid?db.batches.filter(function(x){return x.id===bid;})[0]:null;
   var bp=b?findProd(b.pid):null;
   var fields=[
-    {key:'cat',label:'产品分类',type:'select',required:true,options:[{v:'自销',t:'自销'},{v:'OEM',t:'OEM'}],onchange:'stockCatSel'},
+    {key:'cat',label:'产品分类',type:'select',required:true,options:prodCatOpts(),onchange:'stockCatSel'},
     {key:'agent',label:'代理商',datalist:function(){return stockAgentOpts('OEM');},oninput:'stockAgentChg'},
     {key:'pid',label:'产品名称',type:'select',required:true,options:[],onchange:'stockProdSel'},
     {key:'spec',label:'规格',readonly:true},
@@ -4534,7 +4542,7 @@ function openInForm(bid){
     {key:'brand',label:'商标',readonly:true},
     {key:'note',label:'备注',full:true}
   ];
-  var vals=b?{cat:(bp&&(bp.cat==='自销'||bp.cat==='OEM'))?bp.cat:'',pid:b.pid,spec:bp?bp.spec:'',totalUnits:(Number(b.boxes)||0)*(bp?prodPerBox(bp):(Number(b.perBox)||1))+(Number(b.units)||0),batchNo:b.batchNo,prodDate:b.prodDate||'',expire:b.expire,agent:bp?bp.agent:'',brand:bp?bp.brand:'',note:b.note}:{};
+  var vals=b?{cat:(bp&&prodCatValid(bp.cat))?bp.cat:'',pid:b.pid,spec:bp?bp.spec:'',totalUnits:(Number(b.boxes)||0)*(bp?prodPerBox(bp):(Number(b.perBox)||1))+(Number(b.units)||0),batchNo:b.batchNo,prodDate:b.prodDate||'',expire:b.expire,agent:bp?bp.agent:'',brand:bp?bp.brand:'',note:b.note}:{};
   openForm(b?'编辑库存记录':'新增入库',fields,vals,function(v){
     var p=findProd(v.pid);
     if(!p){markErr('pid');alert('请选择产品名称');return;}
@@ -4676,7 +4684,7 @@ function importStockExcel(input){
         }
         if(!any)continue;
         if(isTplExample(rec)){skip++;if(typeof skipMsg!=='undefined')skipMsg.push('模板示例行（'+String(rec.name||rec.custName||rec.company||rec.prodName||rec.agent||rec.agentName||'')+'…）已自动跳过');continue;}
-        if(rec.cat!=='自销'&&rec.cat!=='OEM'){skip++;skipMsg.push('第'+(k+1)+'行：产品分类需为 自销 或 OEM');continue;}
+        if(!prodCatValid(rec.cat)){skip++;skipMsg.push('第'+(k+1)+'行：产品分类需为 自销 / 事业部 / OEM');continue;}
         if(!rec.name){skip++;skipMsg.push('第'+(k+1)+'行：产品名称缺失');continue;}
         if(!rec.batchNo){skip++;skipMsg.push('第'+(k+1)+'行：批号缺失');continue;}
         rec.prodDate=xlDate(rec.prodDate)||rec.prodDate;   /* 生产日期列若是 Excel 日期，先归一 */
@@ -4884,7 +4892,7 @@ function openOrderForm(id){
       polId:r?(r.polId||''):'',polText:r?(r.polText||''):'',items:[]};
   rows.forEach(function(o){
     var p=findProd(o.pid)||{};
-    OF.items.push({pid:o.pid||'',prodCat:(p.cat==='OEM'||p.cat==='自销')?p.cat:'',batchNo:o.batchNo||'',
+    OF.items.push({pid:o.pid||'',prodCat:prodCatValid(p.cat)?p.cat:'',batchNo:o.batchNo||'',
       qty:(Number(o.qtyBoxes)||0)*prodPerBox(p)+(Number(o.qtyUnits)||0),
       basePrice:Number(o.basePrice)||'',supplyPrice:Number(o.supplyPrice)||'',
       invoicePrice:Number(o.invoicePrice)||(Number(p.invoicePrice)||''),
@@ -5107,7 +5115,7 @@ function orderItemHTML(i){
   var it=OF.items[i];
   var src=orderProdsFor(it);
   var opts=orderProdOptsHTML(it,src);
-  var cats=[['','全部'],['自销','自销'],['OEM','OEM']];
+  var cats=[['','全部']].concat(PROD_CATS.map(function(c){return [c,c];}));
   var dis=it.gift?' disabled':'';
   var catH='<select onchange="orderItemCatSel('+i+',this)"'+dis+'>';
   for(var c=0;c<cats.length;c++)catH+='<option value="'+esc(cats[c][0])+'"'+(it.prodCat===cats[c][0]?' selected':'')+'>'+esc(cats[c][1])+'</option>';
@@ -6399,7 +6407,7 @@ function openPayForm(id,preOrderNo){
     PF.items=r.items.map(function(x){var c={};for(var k in x)c[k]=x[k];return c;});
     for(var qi=0;qi<PF.items.length;qi++){
       var qit=PF.items[qi];
-      if(!qit.cat&&qit.pid){var qp=findProd(qit.pid);qit.cat=(qp&&(qp.cat==='自销'||qp.cat==='OEM'))?qp.cat:'';}
+      if(!qit.cat&&qit.pid){var qp=findProd(qit.pid);qit.cat=(qp&&prodCatValid(qp.cat))?qp.cat:'';}
       if(qit.gift&&!(Number(qit.subtotal)>0)){qit.basePrice=0;qit.supplyPrice=0;qit.invoicePrice=0;}
     }
   }
@@ -6903,7 +6911,7 @@ function payItemHTML(i){
   var it=PF.items[i];
   var src=payProdsFor(it);
   var opts=payProdOptsHTML(it,src);
-  var cats=['自销','OEM'];
+  var cats=PROD_CATS;
   var catH='<select data-f="cat" onchange="payItemCatSel('+i+',this)"><option value="">请选择</option>';
   for(var c=0;c<cats.length;c++)catH+='<option value="'+esc(cats[c])+'"'+(it.cat===cats[c]?' selected':'')+'>'+esc(cats[c])+'</option>';
   catH+='</select>';
@@ -6961,7 +6969,7 @@ function payItemSel(i,sel){
   if(oldPid&&oldPid!==it.pid)payGiftDrop(oldPid);
   var p=findProd(sel.value);
   if(p){
-    if(!it.cat&&(p.cat==='自销'||p.cat==='OEM'))it.cat=p.cat;
+    if(!it.cat&&prodCatValid(p.cat))it.cat=p.cat;
     it.name=p.name;it.spec=p.spec||'';it.basePrice=p.basePrice;it.supplyPrice=p.supplyPrice;it.invoicePrice=p.invoicePrice||'';
     itSet(i,'spec',it.spec);itSet(i,'basePrice',it.basePrice||'');itSet(i,'supplyPrice',it.supplyPrice||'');itSet(i,'invoicePrice',it.invoicePrice||'');
   }
@@ -7829,8 +7837,8 @@ function openPolicyForm(id){
     {key:'agent',label:'代理商',required:true,datalist:function(){return custDLOpts('agent',curCat);},oninput:'policyAgentChg'},
     {key:'custName',label:'客户名称',datalist:function(){return custDLOpts('company',curCat,curAg);},oninput:'policyCustChg'},
     {group:'产品信息'},
-    {key:'prodCat',label:'产品分类',type:'select',required:true,onchange:'policyProdCatChg',options:[{v:'自销',t:'自销'},{v:'OEM',t:'OEM'}],
-      hint:'选「自销」自动列出全部自销产品；选「OEM」只列出上面的客户（未填客户名时按代理商）名下 OEM 产品'},
+    {key:'prodCat',label:'产品分类',type:'select',required:true,onchange:'policyProdCatChg',options:prodCatOpts(),
+      hint:'选「自销」或「事业部」自动列出该分类全部产品；选「OEM」只列出上面的客户（未填客户名时按代理商）名下 OEM 产品'},
     {key:'prodName',label:'产品名称',type:'select',required:true,options:policyProdOpts(fCat,curAg,curCust,fName),onchange:'policyProdNameChg'},
     {key:'spec',label:'产品规格',type:'select',options:policySpecOpts(fCat,curAg,curCust,fName,fSpec),onchange:'policyFillPrice'},
     {key:'basePrice',label:'底价',type:'number'},
@@ -8087,7 +8095,7 @@ function importPolicyExcel(input){
         if(isTplExample(rec)){skip++;if(typeof skipMsg!=='undefined')skipMsg.push('模板示例行（'+String(rec.name||rec.custName||rec.company||rec.prodName||rec.agent||rec.agentName||'')+'…）已自动跳过');continue;}
         if(!rec.agent||!rec.prodName){skip++;skipMsg.push('第'+(k+1)+'行：代理商或产品名称缺失');continue;}
         if(rec.cat&&CAT_ORDER[rec.cat]===undefined)rec.cat='';
-        if(rec.prodCat!=='自销'&&rec.prodCat!=='OEM')rec.prodCat='';
+        if(!prodCatValid(rec.prodCat))rec.prodCat='';
         if(POLICY_TYPES.indexOf(rec.policyType)<0)rec.policyType='赠货';
         rec.custName=rec.custName||'';
         rec.scopeProd=(rec.scopeProd==='仅本产品')?'仅本产品':'客户全部产品';
@@ -8919,7 +8927,7 @@ function prodDocsBody(id){
   if(!p)return '<div class="doc-empty">产品不存在（可能已在其他设备删除）</div>';
   var isOem=(p.cat==='OEM');
   var h='<div class="doc-sub" style="margin-bottom:12px">产品分类：<b>'+esc(p.cat||'—')+'</b>　'
-    +(isOem?'OEM 产品可上传「销售合同」与「产品资料」，并登记合同到期日（到期前 30 天在左侧导览「资料库」显示提醒数字）':'自销产品只上传「产品资料」')+'</div>';
+    +(isOem?'OEM 产品可上传「销售合同」与「产品资料」，并登记合同到期日（到期前 30 天在左侧导览「资料库」显示提醒数字）':'该产品只上传「产品资料」')+'</div>';
   h+='<div class="up-prog doc-prog"></div>';
   if(isOem){
     h+='<div style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px">'
@@ -8969,6 +8977,7 @@ function prodActHTML(r){
 /* ================= 产品档案 ================= */
 function prodCatTag(c){
   if(c==='自销')return '<span class="tag c3">自销</span>';
+  if(c==='事业部')return '<span class="tag c1">事业部</span>';
   if(c==='OEM')return '<span class="tag c2">OEM</span>';
   return c?'<span class="tag c1">'+esc(c)+'</span>':'—';
 }
@@ -9017,12 +9026,12 @@ function prodColsS(cat){
     {key:'docMaterial',label:'产品资料',fmt:function(r){return prodDocCell(r,'material');}},
     {key:'contractEnd',label:'合同到期',fmt:function(r){return prodExpCell(r);}}
   ];
-  /* 自销：删客户分类/代理商/客户名称/销售合同/合同到期；OEM：额外删挂网价格（仅此列表列，档案字段保留） */
-  var drop=cat==='自销'?{custCat:1,agent:1,custName:1,docContract:1,contractEnd:1}:{netPrice:1};
+  /* 自销 / 事业部：删客户分类/代理商/客户名称/销售合同/合同到期；OEM：额外删挂网价格（仅此列表列，档案字段保留） */
+  var drop=cat==='OEM'?{netPrice:1}:{custCat:1,agent:1,custName:1,docContract:1,contractEnd:1};
   cols=cols.filter(function(c){return !drop[c.key];});
   return cols;
 }
-/* 产品档案统一排序（列表与导出同源）：产品分类（自销→OEM）→ 客户分类（省总→大包商→零散）→ 代理商首字母 → 产品名称首字母 → 规格数字小到大 */
+/* 产品档案统一排序（列表与导出同源）：产品分类（自销→事业部→OEM）→ 客户分类（省总→大包商→零散）→ 代理商首字母 → 产品名称首字母 → 规格数字小到大 */
 function prodArchiveSort(rows){
   return rows.slice().sort(function(a,b){
     var c=prodCatIdx(a.cat)-prodCatIdx(b.cat);if(c)return c;
@@ -9034,17 +9043,18 @@ function prodArchiveSort(rows){
 }
 function drawProd(){
   var rows=prodArchiveSort(filterProd());
-  var zx=rows.filter(function(p){return p.cat!=='OEM';});
-  var oe=rows.filter(function(p){return p.cat==='OEM';});
-  /* 页签切换：自销 / OEM 各一张表（列不同：自销已删客户分类/代理商/客户名称/销售合同/合同到期），
+  var groups={'自销':[],'事业部':[],'OEM':[]};
+  for(var g=0;g<rows.length;g++)groups[prodTabOf(rows[g])].push(rows[g]);
+  /* 页签切换：自销 / 事业部 / OEM 各一张表（列不同：自销与事业部已删客户分类/代理商/客户名称/销售合同/合同到期），
      同屏只有一张表 → 表格可占满屏幕，筛选状态按 mod 独立 */
-  var cat=(viewState.prodTab==='OEM')?'OEM':'自销';
-  var list=cat==='OEM'?oe:zx;
-  var h='<div class="tabs" style="margin-bottom:12px">'
-    +'<span data-t="自销" class="'+(cat!=='OEM'?'on':'')+'">自销产品 '+zx.length+'</span>'
-    +'<span data-t="OEM" class="'+(cat==='OEM'?'on':'')+'">OEM产品 '+oe.length+'</span></div>'
-    +'<div class="card"><div class="card-bd">'
-    +smartTableHTML(cat==='OEM'?'prodoem':'prod',prodColsS(cat),list,prodActHTML,drawProd)
+  var cat=prodCatValid(viewState.prodTab)?viewState.prodTab:'自销';
+  var list=groups[cat],h='<div class="tabs" style="margin-bottom:12px">';
+  for(var c=0;c<PROD_CATS.length;c++){
+    var cc=PROD_CATS[c];
+    h+='<span data-t="'+esc(cc)+'" class="'+(cat===cc?'on':'')+'">'+esc(cc)+'产品 '+groups[cc].length+'</span>';
+  }
+  h+='</div><div class="card"><div class="card-bd">'
+    +smartTableHTML(PROD_TAB_MODS[cat],prodColsS(cat),list,prodActHTML,drawProd)
     +'</div></div>';
   document.getElementById('prodTbl').innerHTML=h;
   var spans=document.querySelectorAll('#prodTbl .tabs span');
@@ -9052,10 +9062,12 @@ function drawProd(){
 }
 function exportProd(){
   var all=filterProd();
-  /* 导出与列表同源：自销/OEM 两段各自套用各自列表的列筛选状态 */
-  var zx=smartFiltered('prod',prodColsS('自销'),all.filter(function(p){return p.cat!=='OEM';}));
-  var oe=smartFiltered('prodoem',prodColsS('OEM'),all.filter(function(p){return p.cat==='OEM';}));
-  var rows=prodArchiveSort(zx.concat(oe)),out=[];
+  /* 导出与列表同源：自销/事业部/OEM 三段各自套用各自列表的列筛选状态 */
+  var seg=[];
+  for(var c=0;c<PROD_CATS.length;c++)(function(cc){
+    seg=seg.concat(smartFiltered(PROD_TAB_MODS[cc],prodColsS(cc),all.filter(function(p){return prodTabOf(p)===cc;})));
+  })(PROD_CATS[c]);
+  var rows=prodArchiveSort(seg),out=[];
   for(var i=0;i<rows.length;i++){
     var p=rows[i];
     out.push({seq:i+1,cat:p.cat||'',name:p.name||'',spec:p.spec||'',approveNo:p.approveNo||'',custCat:p.custCat||'',agent:p.agent||'',custName:p.custName||'',brand:p.brand||'',basePrice:prodPrice(p,'basePrice'),supplyPrice:prodPrice(p,'supplyPrice'),invoicePrice:prodPrice(p,'invoicePrice'),netPrice:prodPrice(p,'netPrice'),
@@ -9123,6 +9135,7 @@ function downProdTpl(){
   var headers=['产品分类','产品名称','规格','批准文号','客户分类','代理商','客户名称','商标','底价','供货价','开票价','挂网价格'];
   var examples=[
     ['自销','阿莫西林胶囊','0.25g*24粒','国药准字H13020000','省总','示例代理商医药有限公司','示例客户（连锁总部）','XX制药',8.5,'','',''],
+    ['事业部','示例事业部产品','0.5g*12片','国药准字H22020001','','','','ZZ制药',6.0,'','',''],
     ['OEM','复方感冒灵颗粒','10g*9袋','国药准字Z44021940','大包商','示例代理商医药有限公司','示例客户（商业公司）','YY药业','',7.5,9.0,11.5]
   ];
   if(window.XLSX){
@@ -9177,7 +9190,7 @@ function prodoV(r,key){
 function prodoColsS(){
   return [
     {key:'date',label:'订单日期',fmt:function(r){return esc(r.date||'—');}},
-    {key:'cat',label:'产品分类',fmt:function(r){return r.cat?'<span class="tag '+(r.cat==='自销'?'c3':'c2')+'">'+esc(r.cat)+'</span>':'—';}},
+    {key:'cat',label:'产品分类',fmt:function(r){return r.cat?prodCatTag(r.cat):'—';}},
     {key:'name',label:'产品名称',fmt:function(r){return esc(r.name||'—');}},
     {key:'spec',label:'规格',fmt:function(r){return esc(r.spec||'—');}},
     {key:'qty',label:'订单数量',fmt:function(r){return Number(r.qty)>0?fmtN(r.qty):'—';},sumFn:function(rs){return fmtN(sumCol(rs,'qty'));}},
@@ -9236,7 +9249,7 @@ function openProdoForm(id){
   PRODO_FCAT=r?(r.cat||''):'';PRODO_FNAME=r?(r.name||''):'';
   var fields=[
     {key:'date',label:'订单日期',type:'date',required:true,def:today()},
-    {key:'cat',label:'产品分类',type:'select',required:true,options:[{v:'自销',t:'自销'},{v:'OEM',t:'OEM'}],onchange:'prodoCatChange'},
+    {key:'cat',label:'产品分类',type:'select',required:true,options:prodCatOpts(),onchange:'prodoCatChange'},
     {key:'custCat',label:'客户分类',type:'select',onchange:'prodoCustCatChg',options:[{v:'省总',t:'省总'},{v:'大包商',t:'大包商'},{v:'零散客户',t:'零散客户'}]},
     {key:'agent',label:'代理商',required:true,datalist:function(){return custDLOpts('agent',curCat);},oninput:'prodoAgentChg'},
     {key:'custName',label:'客户名称',required:true,datalist:function(){return custDLOpts('company',curCat,curAg);}},
@@ -9372,7 +9385,7 @@ function importProdoExcel(input){
         rec.prepaid=parseFloat(rec.prepaid)||0;
         rec.date=normDate(rec.date);
         rec.shipDate=normDate(rec.shipDate);
-        if(rec.cat!=='自销'&&rec.cat!=='OEM'){skip++;skipMsg.push('第'+(k+1)+'行：产品分类需为 自销 或 OEM');continue;}
+        if(!prodCatValid(rec.cat)){skip++;skipMsg.push('第'+(k+1)+'行：产品分类需为 自销 / 事业部 / OEM');continue;}
         if(!rec.date||!/^\d{4}-\d{2}-\d{2}$/.test(rec.date)){skip++;skipMsg.push('第'+(k+1)+'行：订单日期缺失或格式不对');continue;}
         if(!rec.name){skip++;skipMsg.push('第'+(k+1)+'行：产品名称缺失');continue;}
         if(!rec.spec){skip++;skipMsg.push('第'+(k+1)+'行：规格缺失');continue;}
@@ -9380,7 +9393,7 @@ function importProdoExcel(input){
         if(PRODO_STATUS.indexOf(rec.status)<0)rec.status='未投产';
         if(rec.status!=='已投产')rec.process='';
         if(!rec.shipDate&&rec.status==='已出货')rec.shipDate=today();
-        if(rec.cat==='自销'){rec.agent='';rec.custName='';rec.amount=0;rec.prepaid=0;}
+        if(rec.cat!=='OEM'){rec.agent='';rec.custName='';rec.amount=0;rec.prepaid=0;}
         if(rec.cat==='OEM'&&!(rec.amount>0)){skip++;skipMsg.push('第'+(k+1)+'行：OEM订单需填写订单金额');continue;}
         db.prodOrders.push(rec);added++;
       }
@@ -9486,7 +9499,7 @@ function openDevForm(id){
     {key:'cat',label:'客户分类',type:'select',required:true,onchange:'devCatChg',options:[{v:'省总',t:'省总'},{v:'大包商',t:'大包商'},{v:'零散客户',t:'零散客户'}]},
     {key:'agent',label:'代理商',datalist:function(){return custDLOpts('agent',curCat);},oninput:'devAgentChg'},
     {key:'custName',label:'客户名称',required:true,datalist:function(){return custDLOpts('company',curCat,curAg);}},
-    {key:'prodCat',label:'产品分类',type:'select',options:[{v:'自销',t:'自销'},{v:'OEM',t:'OEM'}]},
+    {key:'prodCat',label:'产品分类',type:'select',options:prodCatOpts()},
     {key:'name',label:'产品名称',required:true},
     {key:'preSpec',label:'预选规格',ph:'如 12*2*300'},
     {key:'quote',label:'报价',type:'number'},
