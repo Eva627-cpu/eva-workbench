@@ -957,7 +957,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261216l',_verChecking=false;
+var APP_VER='20261216m',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -4539,6 +4539,9 @@ function openProdForm(id){
     v.perBox=parsePerBox(v.spec)||((r&&r.perBox)||40);
     if(!v.safeStock)v.safeStock=0;
     if(v.cat!=='OEM')v.contractEnd='';   // 非 OEM 产品不签销售合同，清空到期日避免残留
+    /* 自销不显示客户分类/代理商/客户名称：新增或从 OEM 切过来时清掉，避免隐藏字段残留；
+       编辑原有自销产品（分类未变）保留历史值，不影响既有客户联动与排序口径 */
+    if(v.cat!=='OEM'&&(!r||r.cat!==v.cat)){v.custCat='';v.agent='';v.custName='';}
     if(v.cat==='OEM'){                   // OEM 无事业部价格，切分类时清掉避免残留脏数据
       for(var sk=0;sk<SYB_PRICE_FIELDS.length;sk++)v[SYB_PRICE_FIELDS[sk]]=0;
     }
@@ -4548,9 +4551,12 @@ function openProdForm(id){
   });
   prodCatChange(document.querySelector('[data-k="cat"]'));
 }
-/* 产品分类联动：自销显示两套价格标准；OEM 只显示 2026 价格三项 + 挂网价格 + 合同到期日 */
+/* 产品分类联动：自销不显示客户分类/代理商/客户名称，显示两套价格标准；OEM 显示客户字段，价格只留 2026 组 */
 function prodCatChange(sel){
   var oem=(sel&&sel.value==='OEM');
+  formToggle('custCat',oem);
+  formToggle('agent',oem);
+  formToggle('custName',oem);
   formGroupToggle('2026年价格',true);
   formGroupToggle('事业部价格',!oem);
   formToggle('rebatePerBox',!oem);
