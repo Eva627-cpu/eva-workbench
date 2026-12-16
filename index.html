@@ -956,7 +956,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261216i',_verChecking=false;
+var APP_VER='20261216j',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2560,14 +2560,17 @@ var OB_XLS_STYLE='@page{size:24cm 14cm;margin:0}'
 var OB_XCW=[13.75,9.38,10.00,6,4.62,4.6,6.25,6.75,9.12,7.88,7.88,8.00]; /* Excel 列宽（字符）A-L：D=6 / F=4.6 */
 /* 行高 pt：1 行 34.5 / 2-3 行 13.5 / 4-14 行 21.75 / 15-18 行 15.75（见下方各 tr） */
 /* Excel 单元格：colspan 合并、对齐、边框、字号全部内联（Excel 不读 class 选择器）。font 可指定黑体 */
-function obXc(txt,colspan,align,bold,fs,border,font){
+function obXc(txt,colspan,align,bold,fs,border,font,n3){
   var st='font-family:'+(font||"'SimSun','宋体',serif")+';font-size:'+(fs||10)+'pt;'
        +'text-align:'+(align||'center')+';vertical-align:middle;'
        +(bold?'font-weight:bold;':'')
        +(border===false?'border:0;':'border:1px solid #000;')
+       +(n3?'mso-number-format:&quot;0.000&quot;;':'')   /* 单价/金额/小计强制 3 位小数，避免 Excel 按「常规」吞掉尾零 */
        +'padding:1px 2px;white-space:normal;word-break:break-all;';
   return '<td'+(colspan>1?' colspan="'+colspan+'"':'')+' style="'+st+'">'+txt+'</td>';
 }
+/* Excel 数值单元格文本：不带千分位、固定 3 位小数，配合 mso-number-format 让 Excel 显示为数值且保留三位 */
+function obX3(v){var n=Number(v);return (isFinite(n)?n:0).toFixed(3);}
 function obXlsPageHTML(r,rows,pi,pn,sub,total,brk){
   var st=r.staff||{},h='';
   h+='<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;'+(brk?'page-break-after:always;':'')+'"><colgroup>';
@@ -2594,8 +2597,8 @@ function obXlsPageHTML(r,rows,pi,pn,sub,total,brk){
     var row=rows[pi*OB_PPAGE+i],td='';
     if(row&&row.name){
       var amt=obAmtOf(row);
-      var vals=[esc(row.name),obApproveNL(row.approveNo),esc(row.spec||''),esc(row.pack||''),esc(row.dosage||''),esc(row.unit||'盒'),esc(row.qty||''),fmtM(row.price),fmtM(amt),esc(row.batchNo||''),esc(row.prodDate||''),esc(row.expire||'')];
-      for(var c2=0;c2<12;c2++)td+=obXc(vals[c2],1,'center',false,10,true);
+      var vals=[esc(row.name),obApproveNL(row.approveNo),esc(row.spec||''),esc(row.pack||''),esc(row.dosage||''),esc(row.unit||'盒'),esc(row.qty||''),obX3(row.price),obX3(amt),esc(row.batchNo||''),esc(row.prodDate||''),esc(row.expire||'')];
+      for(var c2=0;c2<12;c2++)td+=obXc(vals[c2],1,'center',false,10,true,null,c2===7||c2===8);   /* 单价(H)/金额(I) 固定 3 位小数 */
     }else for(var c3=0;c3<12;c3++)td+=obXc('&nbsp;',1,'center',false,10,true);
     h+='<tr style="height:21.75pt">'+td+'</tr>';
   }
@@ -2603,7 +2606,7 @@ function obXlsPageHTML(r,rows,pi,pn,sub,total,brk){
   h+='<tr style="height:21.75pt">'
      +obXc('金额合计大写：'+numCNY(total)+'　总计：'+fmtM(total)+' 元',9,'center',false,10,true)
      +obXc('本页小计',1,'center',false,10,true)
-     +obXc(fmtM(sub),2,'center',false,10,true)+'</tr>';
+     +obXc(obX3(sub),2,'center',false,10,true,null,true)+'</tr>';
   /* 15-18 行落款：15.75pt，无边框 */
   h+='<tr style="height:15.75pt">'+obXc('销售员 '+esc(st.sale||''),3,'left',false,10,false)
      +obXc('开票员 '+esc(st.ticket||''),3,'left',false,10,false)
