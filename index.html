@@ -952,7 +952,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261216d',_verChecking=false;
+var APP_VER='20261216e',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2146,6 +2146,7 @@ function obSyncProdFields(rows){
   }
 }
 function obPagesHTML(r){
+  obSyncCustFields(r);   /* 收货地址等客户档案后补的信息：预览/打印/导出前自动补齐 */
   obSyncProdFields(r.rows||[]);
   var rows=(r.rows||[]).filter(function(x){return x&&x.name;});
   var total=obTotalOf(r);
@@ -2190,6 +2191,11 @@ function obRowHTML(i,r){
 function renderPrint(box){
   if(!OB)OB=obBlank();
   obLinkCustIds();   /* 给历史出库单补客户档案关联，之后档案改名/改地址都能同步 */
+  /* 历史单（生成时客户档案还没建、地址为空）按档案补齐并持久化到云端；手填值不覆盖 */
+  var _cch=false;
+  for(var _ci=0;_ci<(db.outbounds||[]).length;_ci++)if(obSyncCustFields(db.outbounds[_ci]))_cch=true;
+  if(obSyncCustFields(OB))_cch=true;
+  if(_cch)save();
   var st=OB.staff||{};
   var h='';
   /* 编辑卡 */
@@ -2264,6 +2270,20 @@ function obLinkCustIds(){
     if(!r.custId&&r.custName&&map[r.custName])r.custId=map[r.custName];
   }
   if(OB&&!OB.custId&&OB.custName&&map[OB.custName])OB.custId=map[OB.custName];
+}
+/* 出库单按客户档案补齐空字段：单据生成后才补建的客户档案（地址后录）自动带出，不覆盖已填值。
+   预览/打印/导出/编辑加载都会走这里，返回是否有变化 */
+function obSyncCustFields(r){
+  if(!r)return false;
+  var c=null;
+  if(r.custId)c=findCust(r.custId);
+  if(!c&&r.custName)c=db.customers.filter(function(x){return x.company===r.custName;})[0]||null;
+  if(!c)return false;
+  var ch=false;
+  if(!r.custId&&c.id){r.custId=c.id;ch=true;}
+  if(!String(r.custName||'').trim()&&c.company){r.custName=c.company;ch=true;}
+  if(!String(r.addr||'').trim()&&c.addr){r.addr=c.addr;ch=true;}
+  return ch;
 }
 /* ---- 客户档案新增/编辑后，主动同步全部对应出库单的「收货单位 / 收货地址」 ----
    匹配优先 custId，历史单按改动前的旧公司名匹配（改名也能同步到）；
@@ -2388,6 +2408,7 @@ function obLoad(id){
   if(!r)return;
   OB=JSON.parse(JSON.stringify(r));
   OB_PREV_ID='';   /* 编辑/打印加载后预览跟随编辑中单据 */
+  obSyncCustFields(OB);   /* 打开时按客户档案补齐生成后才补录的收货地址 */
   obSyncProdFields(OB.rows||[]);   /* 打开时按产品档案补齐生成后才补录的批准文号等 */
   if(!OB.staff)OB.staff={sale:OB_DEFAULT_STAFF.sale,ticket:OB_DEFAULT_STAFF.ticket,shipper:OB_DEFAULT_STAFF.shipper,check:OB_DEFAULT_STAFF.check};
   render();
