@@ -140,6 +140,12 @@ tbody tr.grp-first td{border-top:0}
 tbody tr.grp-last td{border-bottom:0}
 /* 明细内容完整单行显示，行高统一；超宽表格由横向滚动查看 */
 .tbl-scroll th,.tbl-scroll td{white-space:nowrap;word-break:normal;overflow-wrap:normal}
+/* 两级表头（产品档案自销页）：上层按价格标准跨列合并，下层为各明细列；上层行略加高、居中显示 */
+.tbl-scroll th.hgrp{text-align:center;font-weight:700;letter-spacing:.5px;padding:8px 7px;border-right:1px solid #fff}
+.tbl-scroll thead tr.hsub-row th{top:var(--hgrp-h,32px)}
+.tbl-scroll thead tr.hgrp-row th{z-index:3}
+.tbl-scroll thead tr.hgrp-row th.stk{z-index:6}
+.tbl-scroll thead tr.hsub-row th{z-index:4}
 /* 金额列：表头/数据/合计统一靠右对齐（所有模块明细列表） */
 th.num-r,td.num-r{text-align:right}
 th.num-r input,td.num-r input{text-align:right}
@@ -957,7 +963,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261216m',_verChecking=false;
+var APP_VER='20261216n',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1529,11 +1535,16 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
     }
   }
   var seqOff=noSeq?0:1;  /* 物理列偏移：有序号列时内容列 data-col 从 1 起 */
-  var h='<div class="tbl-wrap"><div class="tbl-scroll"><table><colgroup data-autocol></colgroup><thead><tr>';
-  if(!noSeq)h+='<th data-col="0"'+(noStick?'':' class="stk stk-seq"')+' style="width:32px">序号</th>';
-  /* 冻结列：列定义加 stk:true + w:固定宽度(px)，按声明顺序依次冻结（left=32px+前面冻结列宽累计）；
-     无任何 stk 声明的模块保持旧行为：第一个内容列冻结 */
-  /* 手机端：只冻结序号 + 一个主识别列（MOB_STK_KEY），其余声明的冻结列降级为普通横滑列，腾出屏幕给明细；桌面端完全按列定义 */
+  /* 两级表头：仅当列定义带 hgroup（连续同名的分组）时启用，其它模块保持单行表头 */
+  var HG=[];
+  for(var hi=0;hi<cols.length;hi++){
+    var hg=cols[hi].hgroup||'';
+    if(!hg)continue;
+    if(HG.length&&HG[HG.length-1].label===hg&&HG[HG.length-1].to===hi-1)HG[HG.length-1].to=hi;
+    else HG.push({label:hg,from:hi,to:hi});
+  }
+  var hasHG=HG.length>0;
+  /* 手机端冻结区优化：只冻结序号 + 一个主识别列，其余冻结列降级为普通横滑列（桌面端列定义不变） */
   var isMob=window.innerWidth<=560,mobKey=MOB_STK_KEY[mod];
   function colStk(c){if(noStick)return false;if(isMob)return !!mobKey&&cols[c].key===mobKey;return !!cols[c].stk;}
   var hasStk=false,firstStk=noStick?-1:0;
@@ -1543,13 +1554,38 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
   /* 冻结列最小宽度仅作下限，实际宽度由表格内容决定；left 在插入 DOM 后自适应计算，避免内容被截或行高不齐 */
   function stkStyle(c){var w=cols[c].w||80;return ' data-stk="'+c+'" style="min-width:'+w+'px"';}
   function stkCls(c){return hasStk?(colStk(c)?' stk':''):(c===firstStk?' stk stk-1':'');}
-  for(var i=0;i<cols.length;i++){
+  /* 单个明细列表头（含列筛选下拉）；rs=true 用于上层分组表里的 rowspan=2 列 */
+  function thHTML(i,rs){
     var on=st[cols[i].key]?' on':'';
     var mc=isMoneyCol(cols[i])?' num-r':'';
-    h+='<th data-col="'+(i+seqOff)+'"'+(hasStk&&colStk(i)?' class="stk'+mc+'"'+stkStyle(i):((i===firstStk&&!hasStk)?' class="stk stk-1'+mc+'"':(mc?' class="num-r"':'')))+'>'+cols[i].label+' <span class="flt'+on+'" onclick="openColFilter(\''+mod+'\',\''+cols[i].key+'\',this)" title="筛选">▾</span></th>';
+    var attr='';
+    if(hasStk&&colStk(i))attr=' class="stk'+mc+'"'+stkStyle(i);
+    else if(i===firstStk&&!hasStk)attr=' class="stk stk-1'+mc+'"';
+    else if(mc)attr=' class="num-r"';
+    return '<th data-col="'+(i+seqOff)+'"'+(rs?' rowspan="2"':'')+attr+'>'+cols[i].label+' <span class="flt'+on+'" onclick="openColFilter(\''+mod+'\',\''+cols[i].key+'\',this)" title="筛选">▾</span></th>';
   }
-  if(actionsFn)h+='<th data-col="'+(cols.length+seqOff)+'" style="width:130px">操作</th>';
-  h+='</tr></thead><tbody>';
+  var head='';
+  if(hasHG){
+    head+='<tr class="hgrp-row">';
+    if(!noSeq)head+='<th data-col="0"'+(noStick?'':' class="stk stk-seq"')+' rowspan="2" style="width:32px">序号</th>';
+    for(var i=0;i<cols.length;i++){
+      var g=null;
+      for(var z=0;z<HG.length;z++)if(i>=HG[z].from&&i<=HG[z].to){g=HG[z];break;}
+      if(g){if(i===g.from)head+='<th colspan="'+(g.to-g.from+1)+'" class="hgrp">'+esc(g.label)+'</th>';}
+      else head+=thHTML(i,true);
+    }
+    if(actionsFn)head+='<th data-col="'+(cols.length+seqOff)+'" rowspan="2" style="width:130px">操作</th>';
+    head+='</tr><tr class="hsub-row">';
+    for(var z2=0;z2<HG.length;z2++)for(var i2=HG[z2].from;i2<=HG[z2].to;i2++)head+=thHTML(i2,false);
+    head+='</tr>';
+  }else{
+    head+='<tr>';
+    if(!noSeq)head+='<th data-col="0"'+(noStick?'':' class="stk stk-seq"')+' style="width:32px">序号</th>';
+    for(var i=0;i<cols.length;i++)head+=thHTML(i,false);
+    if(actionsFn)head+='<th data-col="'+(cols.length+seqOff)+'" style="width:130px">操作</th>';
+    head+='</tr>';
+  }
+  var h='<div class="tbl-wrap"><div class="tbl-scroll"><table'+(hasHG?' class="has-hgrp"':'')+'><colgroup data-autocol></colgroup><thead>'+head+'</thead><tbody>';
   for(var r=0;r<rows.length;r++){
     var gg=hasGrp?rowG[r]:null;
     var grouped=gg!=null&&gcnt[gg]>1;
@@ -1616,7 +1652,16 @@ function stkLayout(){
     cg.innerHTML='';
     table.style.tableLayout='auto';
     table.style.width='max-content';
-    var allTh=table.querySelectorAll('thead th'),widths=[],total=0;
+    /* 两级表头时按 data-col 重排为物理列顺序（上层有 rowspan/colspan 的合并 th 不参与测宽） */
+    var thNodes=table.querySelectorAll('thead th[data-col]'),byCol={},maxCol=-1;
+    for(var tn=0;tn<thNodes.length;tn++){
+      var ci=parseInt(thNodes[tn].getAttribute('data-col'),10);
+      if(isNaN(ci))continue;
+      if(byCol[ci]===undefined)byCol[ci]=thNodes[tn];
+      if(ci>maxCol)maxCol=ci;
+    }
+    var allTh=[];for(var tc=0;tc<=maxCol;tc++)if(byCol[tc])allTh.push(byCol[tc]);
+    var widths=[],total=0;
     var firstIsSeq=!!allTh[0]&&/序号/.test(allTh[0].textContent||'');
     for(var w=0;w<allTh.length;w++){
       var px=Math.ceil(allTh[w].getBoundingClientRect().width);
@@ -1656,6 +1701,9 @@ function stkLayout(){
       var td=cells[k],v=lefts[td.getAttribute('data-stk')];
       if(v!==undefined)td.style.left=v+'px';
     }
+    /* 两级表头：下层表头钉在上层行下方，避免竖向滚动时两行表头重叠 */
+    var hr=t.querySelector('thead tr.hgrp-row'),sr=t.querySelector('thead tr.hsub-row');
+    if(hr&&sr)sr.style.setProperty('--hgrp-h',Math.ceil(hr.getBoundingClientRect().height)+'px');
   }
 }
 /* 明细表高度自适应：按表格实际位置算到屏幕底部，页面（工作台最右）不再出现第二条竖滚动条；
@@ -9138,20 +9186,20 @@ function prodColsS(tab){
   var keep={cat:1,name:1,spec:1,approveNo:1,brand:1};
   var head=cols.filter(function(c){return keep[c.key];});
   var y2026=[
-    {key:'basePrice',label:'2026·底价',money:true,fmt:function(r){return prodPrice(r,'basePrice');}},
-    {key:'supplyPrice',label:'2026·供货价',money:true,fmt:function(r){return prodPrice(r,'supplyPrice');}},
-    {key:'invoicePrice',label:'2026·开票单价',money:true,fmt:function(r){return prodPrice(r,'invoicePrice');}},
-    {key:'rebatePerBox',label:'返利（元/盒）',money:true,fmt:function(r){return prodPrice(r,'rebatePerBox');}},
-    {key:'agentRebate',label:'2026·代理商返点（%）',money:true,fmt:function(r){return prodPctCell(r,'agentRebate');}}
+    {key:'basePrice',label:'底价',hgroup:'2026年价格',money:true,fmt:function(r){return prodPrice(r,'basePrice');}},
+    {key:'supplyPrice',label:'供货价',hgroup:'2026年价格',money:true,fmt:function(r){return prodPrice(r,'supplyPrice');}},
+    {key:'invoicePrice',label:'开票单价',hgroup:'2026年价格',money:true,fmt:function(r){return prodPrice(r,'invoicePrice');}},
+    {key:'rebatePerBox',label:'返利（元/盒）',hgroup:'2026年价格',money:true,fmt:function(r){return prodPrice(r,'rebatePerBox');}},
+    {key:'agentRebate',label:'代理商返点（%）',hgroup:'2026年价格',money:true,fmt:function(r){return prodPctCell(r,'agentRebate');}}
   ];
   var sybCols=[
-    {key:'sybSupplyPrice',label:'事业部·供货价',money:true,fmt:function(r){return prodPrice(r,'sybSupplyPrice');}},
-    {key:'sybInvoiceRebate',label:'商业返点·开票票折',money:true,fmt:function(r){return prodSybCell(r,'sybInvoiceRebate');}},
-    {key:'sybNetRebate',label:'商业返点·挂网达标返利',money:true,fmt:function(r){return prodSybCell(r,'sybNetRebate');}},
-    {key:'sybBaseCommission',label:'代理商返点·底价提成',money:true,fmt:function(r){return prodSybCell(r,'sybBaseCommission');}},
-    {key:'sybNetBonus',label:'代理商返点·挂网达标奖励',money:true,fmt:function(r){return prodSybCell(r,'sybNetBonus');}},
-    {key:'sybPromo',label:'促销',money:true,fmt:function(r){return prodPrice(r,'sybPromo');}},
-    {key:'sybBasePrice',label:'事业部·底价',money:true,fmt:function(r){return prodPrice(r,'sybBasePrice');}}
+    {key:'sybSupplyPrice',label:'供货价',hgroup:'事业部价格',money:true,fmt:function(r){return prodPrice(r,'sybSupplyPrice');}},
+    {key:'sybInvoiceRebate',label:'商业返点·开票票折',hgroup:'事业部价格',money:true,fmt:function(r){return prodSybCell(r,'sybInvoiceRebate');}},
+    {key:'sybNetRebate',label:'商业返点·挂网达标返利',hgroup:'事业部价格',money:true,fmt:function(r){return prodSybCell(r,'sybNetRebate');}},
+    {key:'sybBaseCommission',label:'代理商返点·底价提成',hgroup:'事业部价格',money:true,fmt:function(r){return prodSybCell(r,'sybBaseCommission');}},
+    {key:'sybNetBonus',label:'代理商返点·挂网达标奖励',hgroup:'事业部价格',money:true,fmt:function(r){return prodSybCell(r,'sybNetBonus');}},
+    {key:'sybPromo',label:'促销',hgroup:'事业部价格',money:true,fmt:function(r){return prodPrice(r,'sybPromo');}},
+    {key:'sybBasePrice',label:'底价',hgroup:'事业部价格',money:true,fmt:function(r){return prodPrice(r,'sybBasePrice');}}
   ];
   return head.concat(y2026,sybCols,cols.filter(function(c){return c.key==='docMaterial';}));
 }
