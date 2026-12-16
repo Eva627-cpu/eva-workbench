@@ -952,7 +952,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261216b',_verChecking=false;
+var APP_VER='20261216c',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -6340,7 +6340,7 @@ function openPayForm(id,preOrderNo){
     basePrice:r?(Number(r.basePrice)||''):'',supplyPrice:r?(Number(r.supplyPrice)||''):'',invoicePrice:r?(Number(r.invoicePrice)||''):'',
     subtotal:r?(Number(r.subtotal)||0):0,refundBase:0,rebate:0,items:[],taxManual:!!(r&&r.taxManual),amountManual:!!id,
     refundManual:!!(r&&r.refundManual),
-    tipMode:r?(r.tipMode||'none'):'pct',tipVal:r?(Number(r.tipVal)||0):5,tipAmt:r?(Number(r.tipAmt)||0):0,
+    tipMode:r?(r.tipMode||'none'):'pct',tipVal:r?(Number(r.tipVal)||0):5,tipAmt:r?(Number(r.tipAmt)||0):0,baseTotal:0,
     prodoNos:r&&r.prodoNos?(r.prodoNos.slice()):[],oemActualAmt:r?(Number(r.oemActualAmt)||0):'',oemTailManual:!!(r&&r.oemTailManual),
     oemPrepaid:r?(Number(r.oemPrepaid)||0):0,oemTail:r?(Number(r.oemTail)||0):0,oemAmtManual:!!(r&&r.oemAmtManual)};
   if(r&&(payType(r)==='prepay'||payType(r)==='oempay'||payType(r)==='oemtail')&&r.items&&r.items.length){
@@ -6440,7 +6440,7 @@ function payShipSecHTML(){
   h+='<div class="fitem full"><label>销售提点</label><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">'
     +'<select data-k="tipMode" onchange="payShipTipModeChg(this)" style="width:170px">'
     +'<option value="none"'+(PF.tipMode==='none'?' selected':'')+'>不提点</option>'
-    +'<option value="pct"'+(PF.tipMode==='pct'?' selected':'')+'>按回款金额的%提</option>'
+    +'<option value="pct"'+(PF.tipMode==='pct'?' selected':'')+'>按底价合计金额的%提</option>'
     +'<option value="box"'+(PF.tipMode==='box'?' selected':'')+'>按数量每盒提</option></select>'
     +'<span id="payShipTipValBox" style="display:'+(PF.tipMode==='none'?'none':'inline-flex')+';gap:6px;align-items:center">'+payShipTipValHTML()+'</span>'
     +'<span class="hint" id="payShipTipAmt">'+payShipTipAmtHTML()+'</span></div></div>';
@@ -6486,8 +6486,8 @@ function payOrderToggle(no){
 }
 function payShipFill(){
   var box=document.getElementById('payShipInfo');if(!box)return;
-  if(!PF.shipNos.length){box.className='hint';box.textContent='';PF.qty=0;return;}
-  var rows=[],qty=0,sub=0,rf=0,tax=0,first=null;
+  if(!PF.shipNos.length){box.className='hint';box.textContent='';PF.qty=0;PF.baseTotal=0;payShipTipCalc();return;}
+  var rows=[],qty=0,sub=0,rf=0,tax=0,bt=0,first=null;
   for(var i=0;i<PF.shipNos.length;i++){
     /* 同一订单号可能对应多行产品，全部计入 */
     var lines=ordLines(PF.shipNos[i]);
@@ -6499,9 +6499,10 @@ function payShipFill(){
       var q=(Number(o.qtyBoxes)||0)*per+(Number(o.qtyUnits)||0);
       var ip=(Number(o.invoicePrice)>0?Number(o.invoicePrice):(Number(p.invoicePrice)>0?Number(p.invoicePrice):Number(o.supplyPrice)||0));
       var sp=Number(o.supplyPrice)||0;
+      var bp=Number(o.basePrice)||Number(p.basePrice)||0;   /* 订单行底价优先，缺失时取产品档案底价 */
       var st=r2(ip*q),rb=r2((ip-sp)*q),tx=payTaxCalc(ip,sp,q);
-      qty+=q;sub+=st;rf+=rb;tax+=tx;
-      rows.push('<tr><td>'+esc(p.name||o.prodLabel)+'</td><td>'+esc(p.spec||'')+'</td><td>'+q+'</td><td class="num-r">'+fmtM(o.basePrice)+'</td><td class="num-r">'+fmtM(sp)+'</td><td class="num-r">'+fmtM(ip)+'</td><td class="num-r">'+fmtM(st)+'</td><td class="num-r">'+fmtM(rb)+'</td></tr>');
+      qty+=q;sub+=st;rf+=rb;tax+=tx;bt+=bp*q;
+      rows.push('<tr><td>'+esc(p.name||o.prodLabel)+'</td><td>'+esc(p.spec||'')+'</td><td>'+q+'</td><td class="num-r">'+fmtM(bp)+'</td><td class="num-r">'+fmtM(sp)+'</td><td class="num-r">'+fmtM(ip)+'</td><td class="num-r">'+fmtM(st)+'</td><td class="num-r">'+fmtM(rb)+'</td></tr>');
     }
   }
   if(first){
@@ -6509,12 +6510,13 @@ function payShipFill(){
     setV('cat',(cc&&cc.cat)||'');setV('agentName',first.agentName||'');setV('custName',first.custName||'');
     payCustChg();
   }
-  PF.qty=qty;PF.subtotal=r2(sub);PF.refundBase=r2(rf);
+  PF.qty=qty;PF.subtotal=r2(sub);PF.refundBase=r2(rf);PF.baseTotal=r2(bt);
   if(!PF.taxManual)PF.tax=r2(tax);
   setV('tax',PF.tax||'');
   box.className='';
   box.innerHTML='<table class="pay-info"><tr><th>产品名称</th><th>规格</th><th>数量（盒）</th><th class="num-r">底价</th><th class="num-r">供货价</th><th class="num-r">开票价</th><th class="num-r">小计</th><th class="num-r">返款</th></tr>'
-    +rows.join('')+'</table>';
+    +rows.join('')+'</table>'
+    +'<div class="hint" style="margin-top:6px">底价合计金额 <b>'+fmtM(PF.baseTotal)+' 元</b>（Σ 底价 × 数量，销售提点按此金额取比例）</div>';
   payShipCalc();
   if(!PF.amountManual){PF.amount=PF.subtotal||0;setV('amount',PF.subtotal||'');}
 }
@@ -6534,10 +6536,10 @@ function payShipCalc(){
   setV('refund',PF.refund);
   payShipTipCalc();   /* 数量变化 → 按每盒提的提点金额实时重算 */
 }
-/* 已发货回款 销售提点：pct=回款金额×比例，box=数量(盒)×每盒金额；手填参数自动算金额 */
+/* 已发货回款 销售提点：pct=底价合计金额(Σ 底价×数量)×比例，box=数量(盒)×每盒金额；手填参数自动算金额 */
 function payShipTipAmt(){
   var m=PF.tipMode||'none',v=parseFloat(PF.tipVal)||0;
-  if(m==='pct')return r2((Number(PF.amount)||0)*v/100);
+  if(m==='pct')return r2((Number(PF.baseTotal)||0)*v/100);
   if(m==='box')return r2((Number(PF.qty)||0)*v);
   return 0;
 }
@@ -6545,12 +6547,13 @@ function payShipTipAmtHTML(){
   var m=PF.tipMode||'none',v=parseFloat(PF.tipVal)||0;
   if(m==='none')return '不提点';
   if(!v)return '请填写提点'+(m==='pct'?'比例':'金额');
-  return '提点金额 <b>'+fmtM(payShipTipAmt())+' 元</b>';
+  return (m==='pct'?'底价合计 <b>'+fmtM(Number(PF.baseTotal)||0)+' 元</b> × '+v+'% = ':'')
+    +'提点金额 <b>'+fmtM(payShipTipAmt())+' 元</b>';
 }
 function payShipTipValHTML(){
   var m=PF.tipMode||'none';
   if(m==='none')return '';
-  return (m==='pct'?'回款金额的 ':'每盒提 ')+'<input type="number" step="any" data-k="tipVal" style="width:90px" value="'+esc(PF.tipVal||'')+'" oninput="payShipTipValInput(this)"> '+(m==='pct'?'%':'元');
+  return (m==='pct'?'底价合计金额的 ':'每盒提 ')+'<input type="number" step="any" data-k="tipVal" style="width:90px" value="'+esc(PF.tipVal||'')+'" oninput="payShipTipValInput(this)"> '+(m==='pct'?'%':'元');
 }
 function payShipTipCalc(){
   PF.tipAmt=payShipTipAmt();
@@ -6866,16 +6869,16 @@ function payItemHTML(i){
       +'<button type="button" class="btn sm" onclick="payGiftApply('+i+')">应用赠品</button>';
     polRow='<div class="fitem full"><label>赠货政策</label><div data-f="polCell" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+polSel+polMan+payPolHintHTML(i)+'</div></div>';
   }
-  /* 销售提点：按本品种金额百分比 或 按数量每盒提，填参数自动算金额 */
+  /* 销售提点：按本品种底价合计金额百分比 或 按数量每盒提，填参数自动算金额 */
   var tipRow='';
   if(!it.gift){
     var tm=it.tipMode||'none',tv=(it.tipVal!=null&&it.tipVal!=='')?it.tipVal:'';
     var tpSel='<select data-f="tipMode" onchange="payTipModeChg('+i+',this)" style="width:156px">'
       +'<option value="none"'+(tm==='none'?' selected':'')+'>不提点</option>'
-      +'<option value="pct"'+(tm==='pct'?' selected':'')+'>按金额百分比提</option>'
+      +'<option value="pct"'+(tm==='pct'?' selected':'')+'>按底价合计金额的%提</option>'
       +'<option value="box"'+(tm==='box'?' selected':'')+'>按数量每盒提</option></select>';
     var tpIn='';
-    if(tm==='pct')tpIn='<span style="display:inline-flex;gap:6px;align-items:center">本品种金额的 <input type="number" step="any" data-f="tipVal" style="width:80px" value="'+esc(tv)+'" oninput="payTipValSet('+i+',this.value)"> %</span>';
+    if(tm==='pct')tpIn='<span style="display:inline-flex;gap:6px;align-items:center">本品种底价合计的 <input type="number" step="any" data-f="tipVal" style="width:80px" value="'+esc(tv)+'" oninput="payTipValSet('+i+',this.value)"> %</span>';
     else if(tm==='box')tpIn='<span style="display:inline-flex;gap:6px;align-items:center">每盒提 <input type="number" step="any" data-f="tipVal" style="width:80px" value="'+esc(tv)+'" oninput="payTipValSet('+i+',this.value)"> 元</span>';
     tipRow='<div class="fitem full"><label>销售提点</label><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+tpSel+tpIn+payTipAmtHTML(i)+'</div></div>';
   }
@@ -6933,7 +6936,7 @@ function paySubManual(i,el){
   var v=parseFloat(el.value);if(isNaN(v)){it.subManual=false;return;}
   it.subManual=true;it.subtotal=r2(v);
   if(lab){var old=lab.querySelector('.sub-tag');if(!old){var s=document.createElement('span');s.className='tag c2 sub-tag';s.style.marginLeft='4px';s.textContent='手改';lab.appendChild(s);}}
-  payTipCalc(i);   /* 小计变化 → 提点金额实时重算（提点按本品种小计取比例） */
+  payTipCalc(i);   /* 小计变化 → 提点金额实时重算（提点按本品种底价合计取比例，手改小计不影响） */
   payPreTotals();
 }
 function payItemCalc(i){
@@ -6990,11 +6993,16 @@ function payPolApply(i){
   if(sp){it.supplyPrice=sp;itSet(i,'supplyPrice',sp);}
   if(ip){it.invoicePrice=ip;itSet(i,'invoicePrice',ip);}
 }
-/* 销售提点：pct=本品种金额×比例，box=数量×每盒金额；赠品行不提点 */
+/* 本品种底价合计金额 = 底价 × 数量（赠品行不计）；销售提点按此金额取比例 */
+function payBaseAmt(it){
+  if(!it||it.gift)return 0;
+  return r2((Number(it.basePrice)||0)*(Number(it.qty)||0));
+}
+/* 销售提点：pct=本品种底价合计×比例，box=数量×每盒金额；赠品行不提点 */
 function payTipAmt(it){
   if(!it||it.gift)return 0;
   var m=it.tipMode||'none',v=parseFloat(it.tipVal)||0;
-  if(m==='pct')return r2((Number(it.subtotal)||0)*v/100);
+  if(m==='pct')return r2(payBaseAmt(it)*v/100);
   if(m==='box')return r2((Number(it.qty)||0)*v);
   return 0;
 }
@@ -7003,7 +7011,7 @@ function payTipAmtHTML(i){
   var m=it.tipMode||'none',v=parseFloat(it.tipVal)||0;
   if(m==='none')return '<span class="hint" data-f="tipAmt">不提点</span>';
   if(!v)return '<span class="hint" data-f="tipAmt">请填写提点'+(m==='pct'?'比例':'金额')+'</span>';
-  return '<span class="hint" data-f="tipAmt">提点金额 <b>'+fmtM(payTipAmt(it))+' 元</b></span>';
+  return '<span class="hint" data-f="tipAmt">'+(m==='pct'?'底价合计 '+fmtM(payBaseAmt(it))+' 元 × '+v+'% = ':'')+'提点金额 <b>'+fmtM(payTipAmt(it))+' 元</b></span>';
 }
 function payTipCalc(i){
   var it=PF.items[i];if(!it||it.gift)return;
@@ -7144,7 +7152,7 @@ function payPolRefreshAll(){
   }
 }
 function payAddItem(){
-  /* 新增产品明细默认带出「按金额百分比提 5%」（可手改或切换方式） */
+  /* 新增产品明细默认带出「按底价合计金额的%提 5%」（可手改或切换方式） */
   PF.items.push({cat:'',pid:'',name:'',spec:'',qty:'',basePrice:'',supplyPrice:'',invoicePrice:'',subtotal:'',refund:'',rebateOn:false,rebatePer:'',rebate:'',tipMode:'pct',tipVal:5,tipAmt:0});
   payRenderItems();
 }
@@ -7222,6 +7230,8 @@ function savePayForm(id){
   if(!amount&&!rfNow&&!confirm('回款金额与返款金额都是 0，确定保存这条回款吗？'))return;
   var rec={id:id||uid(),type:PF.type,ym:ymV,payDate:formVal('payDate'),cat:formVal('cat'),agentName:formVal('agentName'),custName:formVal('custName'),
     amount:amount,tax:parseFloat(formVal('tax'))||0,taxManual:!!PF.taxManual,refundManual:!!PF.refundManual,note:formVal('note'),invoice:formVal('invoice')};
+  /* 底价合计金额（Σ 底价×数量）：销售提点百分比的计算基数，留痕备查 */
+  rec.baseTotal=(PF.type==='ship')?r2(Number(PF.baseTotal)||0):r2((PF.items||[]).reduce(function(s,x){return s+payBaseAmt(x);},0));
   if(PF.type==='ship'){
     if(!PF.shipNos||!PF.shipNos.length){alert('请勾选发货单号');return;}
     var rp=parseFloat(formVal('rebatePer'))||0;
