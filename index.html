@@ -272,9 +272,15 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .btn.ghost{background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.95);color:var(--accent-d)}
 .btn.ghost:hover{background:#fff;color:var(--accent-d)}
 /* ================= 首页仪表盘 · 奶油风（参考 2026-11 工作中心风格图） =================
-   顶部：4 张彩色统计卡（大数字 + 趋势 + 7 日迷你面积图）；回款完成率环形图已并入「月度回款」卡；
+   顶部：单张「本月回款任务」统计卡（大数字 + 趋势 + 回款百分比圆环 + 调整目标）；
    中部：待办事项（联动工作记录，正文含日期时间自动生成日程）| 本周工作日程（含待办+迷你月历）双列；下方：月度回款 */
-.dash-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+.dash-stats{display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:16px}
+.dstat-pay{padding-bottom:14px}
+.dstat-pay-top{display:flex;align-items:center;position:relative;z-index:1}
+.dstat-pay-top .dstat-target{margin-left:auto}
+.dstat-pay-body{display:flex;align-items:center;justify-content:space-between;gap:18px;position:relative;z-index:1}
+.dstat-pay-info{min-width:0}
+.dstat-pay-ring{flex:0 0 auto;display:flex;align-items:center}
 .dstat{border:none;border-radius:18px;padding:14px 16px 8px;background:linear-gradient(165deg,var(--dc1,#eef7ff) 0%,var(--dc2,#dceffe) 100%);box-shadow:var(--shadow);position:relative;overflow:hidden}
 .dstat-ic{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.78);display:inline-flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 1px 3px rgba(0,0,0,.06);vertical-align:middle}
 .dstat-lb{display:inline-block;vertical-align:middle;margin-left:8px;font-size:13px;font-weight:700;color:#3a3a3c}
@@ -288,10 +294,6 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .dstat-ic,.dstat-lb,.dstat-num,.dstat-sub{position:relative;z-index:1}
 .donut-sub{font-size:12px;color:var(--sub);line-height:1.5}
 .donut-sub b{color:#1d1d1f}
-/* 本月回款完成率（并入月度回款卡）：环形 + 文案横排 */
-.pay-cr{display:flex;align-items:center;gap:10px;padding:2px 4px 12px;margin-bottom:10px;border-bottom:1px solid var(--accent-soft)}
-.pay-cr-txt{font-size:12px;color:var(--sub)}
-.pay-cr-lb{font-size:13px;font-weight:700;color:#3a3a3c;margin-bottom:2px}
 .dash-g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}   /* 默认 stretch：左右两卡等高 */
 .dash-g2>.card{margin-bottom:16px;display:flex;flex-direction:column}
 .dash-g2>.card .card-bd{flex:1}
@@ -356,7 +358,9 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .day-add input{flex:1}
 .mcal-tip{margin-top:8px;font-size:11px;color:var(--sub);text-align:center}
 @media(max-width:900px){
-  .dash-stats{grid-template-columns:1fr 1fr}
+  .dash-stats{grid-template-columns:1fr}
+  .dstat-pay-body{gap:10px}
+  .dstat-pay-ring svg{width:84px;height:84px}
   .dash-g2{grid-template-columns:minmax(0,1fr)}
   .wsch{grid-template-columns:minmax(0,1fr)}
 }
@@ -952,7 +956,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261216e',_verChecking=false;
+var APP_VER='20261216f',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2697,7 +2701,7 @@ function donutSVG(pct,size,id){
     +'<stop offset="0" stop-color="#6fcf7c"/><stop offset="1" stop-color="#8f6fe8"/></linearGradient></defs>'
     +'<circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" stroke="#f0e9dc" stroke-width="9"/>'
     +'<circle cx="'+size/2+'" cy="'+size/2+'" r="'+r+'" fill="none" stroke="url(#'+id+')" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+v.toFixed(1)+' '+(c-v).toFixed(1)+'" transform="rotate(-90 '+size/2+' '+size/2+')"/>'
-    +'<text x="50%" y="55%" text-anchor="middle" dominant-baseline="middle" font-size="'+Math.round(size/4.6)+'" font-weight="800" fill="#1d1d1f">'+Math.round(pct)+'%</text></svg>';
+    +'<text x="50%" y="55%" text-anchor="middle" dominant-baseline="middle" font-size="'+Math.round(size/4.6)+'" font-weight="800" fill="#1d1d1f">'+(Math.round(pct*100)/100)+'%</text></svg>';
 }
 function dashDelta(cur,prev,isMoney){
   var d=Math.round(cur)-Math.round(prev),abs=Math.abs(d);
@@ -2735,25 +2739,18 @@ function dashAgg(){
   var pct=target>0?Math.round(mp/target*10000)/100:0;
   return {td:td,ym:ym,d7:d7,o7:o7,pay7:pay7,shp7:shp7,tdl7:tdl7,mo:mo,moPrev:moPrev,mp:mp,mpPrev:mpPrev,ms:ms,msPrev:msPrev,open:open,target:target,pct:pct};
 }
-/* 顶部统计卡行：4 张彩色卡 + 回款完成率环形 */
+/* 顶部统计卡：仅保留「本月回款任务」，右侧为回款百分比圆环（本月回款 ÷ 月度目标） */
 function dashStatHTML(a){
   var h='<div class="dash-stats">';
-  h+='<div class="dstat" style="--dc1:#eaf7ee;--dc2:#d2f0dd;--dc:#27a35c"><span class="dstat-ic">✅</span><span class="dstat-lb">今日待办</span>'
-    +'<div class="dstat-num">'+a.open+'<small>项</small></div>'
-    +'<div class="dstat-sub"><span class="arr">↑</span> 今日新建 '+a.tdl7[29]+' 项</div>'
-    +sparkSVG(a.tdl7,'#27a35c','dsg-todo')+'</div>';
-  h+='<div class="dstat" style="--dc1:#e8f1ff;--dc2:#d3e5ff;--dc:#2f7de1"><span class="dstat-ic">🧾</span><span class="dstat-lb">本月订单</span>'
-    +'<div class="dstat-num">'+a.mo+'<small>笔</small></div>'
-    +'<div class="dstat-sub">'+dashDelta(a.mo,a.moPrev)+'</div>'
-    +sparkSVG(a.o7,'#2f7de1','dsg-ord')+'</div>';
-  h+='<div class="dstat" style="--dc1:#fff3e0;--dc2:#ffe3c0;--dc:#ef9a3c"><span class="dstat-ic">💰</span><span class="dstat-lb">本月回款</span>'
+  h+='<div class="dstat dstat-pay" style="--dc1:#fff3e0;--dc2:#ffe3c0;--dc:#ef9a3c">'
+    +'<div class="dstat-pay-top"><span class="dstat-ic">💰</span><span class="dstat-lb">本月回款任务</span>'
+    +'<button class="btn ghost sm dstat-target" onclick="setPayTarget()">调整目标</button></div>'
+    +'<div class="dstat-pay-body"><div class="dstat-pay-info">'
     +'<div class="dstat-num">'+fmtM(a.mp)+'<small>元</small></div>'
     +'<div class="dstat-sub">'+dashDelta(a.mp,a.mpPrev,true)+'</div>'
+    +'<div class="donut-sub">目标 <b>'+fmtM(a.target)+'</b> 元 · 完成 <b>'+fmtN(a.pct)+'%</b></div>'
+    +'</div><div class="dstat-pay-ring">'+donutSVG(a.pct,110,'ddg-pay')+'</div></div>'
     +sparkSVG(a.pay7,'#ef9a3c','dsg-pay')+'</div>';
-  h+='<div class="dstat" style="--dc1:#f1ecff;--dc2:#e0d6fb;--dc:#8a6fe8"><span class="dstat-ic">🚚</span><span class="dstat-lb">本月发货</span>'
-    +'<div class="dstat-num">'+fmtN(a.ms)+'<small>件</small></div>'
-    +'<div class="dstat-sub">'+dashDelta(a.ms,a.msPrev)+'</div>'
-    +sparkSVG(a.shp7,'#8a6fe8','dsg-shp')+'</div>';
   h+='</div>';
   return h;
 }
@@ -3941,12 +3938,8 @@ function closeWaveDetail(){
 /* 年度月度回款趋势动态表 */
 function payYearSel(el){viewState.payYear=el.value;render();}
 function yearPayTrend(){
-  /* 本月回款完成率（原独立统计卡，已合并到本卡）：环形进度 + 已回款/目标 + 调整目标 */
-  var a=dashAgg();
-  var h='<div class="pay-cr">'+donutSVG(a.pct,96,'ddg-pay')
-    +'<div class="pay-cr-txt"><div class="pay-cr-lb">本月回款完成率</div>'
-    +'<div class="donut-sub">已回款 <b>'+fmtM(a.mp)+'</b> 元 · 目标 <b>'+fmtM(a.target)+'</b> 元</div>'
-    +'<button class="btn ghost sm" style="margin-top:6px" onclick="setPayTarget()">调整目标</button></div></div>';
+  /* 只保留年度回款（年份下拉 + 年度合计）与每月回款条形图；完成率圆环已移到顶部「本月回款任务」卡 */
+  var h='';
   var y=String(viewState.payYear||new Date().getFullYear());
   var years=[];for(var i=0;i<db.payments.length;i++){var yy=(db.payments[i].payDate||'').slice(0,4);if(yy&&years.indexOf(yy)<0)years.push(yy);}
   if(!years.length)years=[String(new Date().getFullYear())];years.sort();
@@ -4031,7 +4024,7 @@ function renderDash(c){
     var h='';
     h+=demoBannerHTML();
 
-    /* 顶部统计卡：今日待办 / 本月订单 / 本月回款 / 本月发货 + 回款完成率环形图 */
+    /* 顶部统计卡：仅「本月回款任务」（含回款百分比圆环） */
     h+=dashStatHTML(a);
 
     /* 待办事项（联动工作记录：正文含日期时间的自动生成日程） | 本周工作日程（含待办+迷你月历） */
