@@ -952,7 +952,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261216c',_verChecking=false;
+var APP_VER='20261216d',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2017,7 +2017,7 @@ function obNextNo(){
 }
 function obBlank(){
   var d=today();
-  return {id:'',no:obNextNo(),shipDate:d,saleDate:d,custName:'',addr:'',
+  return {id:'',no:obNextNo(),shipDate:d,saleDate:d,custName:'',custId:'',addr:'',
     staff:{sale:OB_DEFAULT_STAFF.sale,ticket:OB_DEFAULT_STAFF.ticket,shipper:OB_DEFAULT_STAFF.shipper,check:OB_DEFAULT_STAFF.check},
     rows:[obRowBlank()]};
 }
@@ -2189,6 +2189,7 @@ function obRowHTML(i,r){
 }
 function renderPrint(box){
   if(!OB)OB=obBlank();
+  obLinkCustIds();   /* 给历史出库单补客户档案关联，之后档案改名/改地址都能同步 */
   var st=OB.staff||{};
   var h='';
   /* 编辑卡 */
@@ -2251,7 +2252,39 @@ function obSetShip(v){
 function obCust(v){
   OB.custName=v;
   var c=db.customers.filter(function(x){return x.company===v;})[0];
+  OB.custId=c?(c.id||''):'';   /* 建立与客户档案的关联，档案更新时能回写本单 */
   if(c&&c.addr){OB.addr=c.addr;var el=obDom('ob_addr');if(el)el.value=OB.addr;}
+}
+/* 历史出库单没有 custId：进入出库单模块时按客户名称回填一次关联（不改动任何显示值、不覆盖手改） */
+function obLinkCustIds(){
+  var map={};
+  for(var i=0;i<db.customers.length;i++){var c=db.customers[i];if(c.company&&!map[c.company])map[c.company]=c.id;}
+  for(var j=0;j<(db.outbounds||[]).length;j++){
+    var r=db.outbounds[j];
+    if(!r.custId&&r.custName&&map[r.custName])r.custId=map[r.custName];
+  }
+  if(OB&&!OB.custId&&OB.custName&&map[OB.custName])OB.custId=map[OB.custName];
+}
+/* ---- 客户档案新增/编辑后，主动同步全部对应出库单的「收货单位 / 收货地址」 ----
+   匹配优先 custId，历史单按改动前的旧公司名匹配（改名也能同步到）；
+   只更新仍等于档案旧值（或为空）的字段，出库单里手动改过的名称/地址一律保留。 */
+function obSyncCustArchive(custId,oldCompany,oldAddr,c){
+  var changed=0;
+  var nm=String((c&&c.company)||'').trim(),ad=String((c&&c.addr)||'').trim();
+  var oldNm=String(oldCompany||'').trim(),oldAd=String(oldAddr||'').trim();
+  function upd(r){
+    if(!r)return;
+    var hit=(custId&&r.custId===custId)||(!r.custId&&oldNm&&r.custName===oldNm);
+    if(!hit)return;
+    if(custId)r.custId=custId;
+    if((!String(r.custName||'').trim()||r.custName===oldNm)&&nm)r.custName=nm;
+    var cur=String(r.addr||'').trim();
+    if(!cur||cur===oldAd){if(ad)r.addr=ad;else if(cur===oldAd&&oldAd)r.addr='';}
+    touch(r);changed++;
+  }
+  for(var i=0;i<(db.outbounds||[]).length;i++)upd(db.outbounds[i]);
+  if(OB)upd(OB);   /* 正在编辑的单也同步刷新 */
+  return changed;
 }
 function obStaffSet(k,v){if(!OB.staff)OB.staff={};OB.staff[k]=v;}
 function obRowSet(i,f,v){OB.rows[i][f]=v;}
@@ -2467,6 +2500,7 @@ function obFillAuto(rec,o1,cust,rows){
   rec.shipDate=o1.shipDate||today();
   rec.saleDate=rec.shipDate;   /* 销售日期同发货日期 */
   rec.custName=o1.custName||o1.agentName||'';
+  rec.custId=cust?(cust.id||''):'';
   rec.addr=cust?(cust.addr||''):'';
   rec.rows=rows;
   rec.staff={sale:OB_DEFAULT_STAFF.sale,ticket:OB_DEFAULT_STAFF.ticket,shipper:OB_DEFAULT_STAFF.shipper,check:OB_DEFAULT_STAFF.check};
@@ -4232,9 +4266,13 @@ function openCustForm(id,preAgent){
   var vals=r?{cat:r.cat,agent:r.agent,company:r.company,contact:r.contact,phone:r.phone,addr:r.addr,delivery:r.delivery,mailContact:r.mailContact,mailPhone:r.mailPhone,mailAddr:r.mailAddr,note:r.note}:{cat:preAgent||''};
   openForm(id?'编辑客户':'新增客户',fields,vals,function(v){
     if(id){
-      var o=findCust(id);for(var k in v)o[k]=v[k];touch(o);
+      var o=findCust(id);
+      var oldNm=o?(o.company||''):'',oldAd=o?(o.addr||''):'';
+      for(var k in v)o[k]=v[k];touch(o);
+      obSyncCustArchive(id,oldNm,oldAd,v);   /* 档案更新 → 同步已开出库单的收货单位/地址 */
     }else{
       v.id=uid();v.created=today();db.customers.push(v);
+      obSyncCustArchive(v.id,v.company,'',v);   /* 新增档案 → 给同名出库单补关联与地址 */
     }
     save();closeModal();render();
   });
