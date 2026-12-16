@@ -952,7 +952,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261214e',_verChecking=false;
+var APP_VER='20261216a',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -4837,7 +4837,8 @@ function saveOrderForm(){
   if(OF.oldNo&&orderShipped(OF.oldNo)>0&&!confirm('该订单已有发货记录，修改数量/价格会影响对账数据，确定保存？'))return;
   var histOrder=normDate(shipDate)<STOCK_CUTOFF;   /* 历史补录订单（分界日前）不做库存校验、不扣库存 */
   if(!histOrder)for(var j=0;j<items.length;j++){
-    var it2=items[j],avail=stockUnits(it2.pid);
+    var it2=items[j];if(isNoDeductProd(it2.pid))continue;   /* 免扣库存品种：不校验库存 */
+    var avail=stockUnits(it2.pid);
     if(Number(it2.qty)>avail&&!confirm('产品「'+((findProd(it2.pid)||{}).name||'')+'」库存不足！需要 '+it2.qty+' 盒，当前库存 '+avail+' 盒。仍要保存？（可后续发货时处理）'))return;
   }
   var cust=db.customers.filter(function(x){return x.company===custName;})[0]
@@ -5006,7 +5007,7 @@ function orderItemHTML(i){
   var h='<div class="pay-item'+(it.gift?' gift':'')+'" data-i="'+i+'"><div class="fgrid">'
     +'<div class="fitem"><label>产品分类'+(it.gift?' <span class="tag c3">赠品</span>':'')+'</label>'+catH+'</div>'
     +'<div class="fitem"><label>产品 <b>*</b></label><select data-f="prod" onchange="orderItemSel('+i+',this)"'+dis+'>'+opts+'</select></div>'
-    +'<div class="fitem"><label>批号</label><select data-f="batchNo" onchange="orderItemBatchSel('+i+',this)"'+dis+'>'+orderBatchOpts(it.pid,it.batchNo)+'</select></div>'
+    +'<span data-f="batchCell">'+orderBatchCellHTML(i,it)+'</span>'
     +'<div class="fitem"><label>数量（盒）<b>*</b></label><input type="number" step="any" data-f="qty" value="'+esc(it.qty||'')+'" oninput="orderItemCalc('+i+')"><div class="hint" data-f="stockHint"></div></div>'
     +'<div class="fitem"><label>底价（元/盒）</label><input type="number" step="any" data-f="basePrice" value="'+esc(it.basePrice||'')+'" oninput="orderItemCalc('+i+')"></div>'
     +'<div class="fitem"><label>供货价（元/盒）</label><input type="number" step="any" data-f="supplyPrice" value="'+esc(it.supplyPrice||'')+'" oninput="orderItemCalc('+i+')"></div>'
@@ -5034,6 +5035,15 @@ function orderItemCatSel(i,sel){
   it.prodCat=sel.value;it.pid='';it.batchNo='';
   orderRenderItems();
 }
+/* 批号单元格：免扣库存品种用手动文本框（可填任意批号），其余用库存批次下拉 */
+function orderBatchCellHTML(i,it){
+  var dis=it.gift?' disabled':'';
+  if(isNoDeductProd(it.pid))
+    return '<div class="fitem"><label>批号 <span class="tag c2">手填</span></label>'
+      +'<input type="text" data-f="batchNo" placeholder="手动输入批号" value="'+esc(it.batchNo||'')+'" oninput="orderBatchTxt('+i+',this.value)"'+dis+'></div>';
+  return '<div class="fitem"><label>批号</label><select data-f="batchNo" onchange="orderItemBatchSel('+i+',this)"'+dis+'>'+orderBatchOpts(it.pid,it.batchNo)+'</select></div>';
+}
+function orderBatchTxt(i,v){var it=OF.items[i];if(!it)return;it.batchNo=v;}
 /* 批号下拉选项：来自该产品当前有库存的批次（近效期在前），编辑时保留原批号 */
 function orderBatchOpts(pid,keep){
   var p=findProd(pid),per=prodPerBox(p);
@@ -5058,15 +5068,17 @@ function orderItemSel(i,sel){
     it.basePrice=p.basePrice||'';it.supplyPrice=p.supplyPrice||'';it.invoicePrice=p.invoicePrice||'';
     itSet(i,'basePrice',it.basePrice||'');itSet(i,'supplyPrice',it.supplyPrice||'');itSet(i,'invoicePrice',it.invoicePrice||'');
   }
-  var bSel=document.querySelector('.pay-item[data-i="'+i+'"] [data-f="batchNo"]');
-  if(bSel)bSel.innerHTML=orderBatchOpts(it.pid,it.batchNo);
+  var bCell=document.querySelector('.pay-item[data-i="'+i+'"] [data-f="batchCell"]');
+  if(bCell)bCell.innerHTML=orderBatchCellHTML(i,it);
   orderShowStock(i);
   orderItemCalc(i);
 }
 function orderShowStock(i){
   var it=OF.items[i];if(!it)return;
   var hintEl=document.querySelector('.pay-item[data-i="'+i+'"] [data-f="stockHint"]');
-  if(hintEl)hintEl.textContent=it.pid?('当前库存：'+stockText(it.pid)):'';
+  if(!hintEl)return;
+  if(isNoDeductProd(it.pid)){hintEl.textContent='该品种不从库存扣减，批号与数量手动填写';return;}
+  hintEl.textContent=it.pid?('当前库存：'+stockText(it.pid)):'';
 }
 function orderItemCalc(i){
   var it=OF.items[i];if(!it)return;
@@ -5415,8 +5427,9 @@ function openShipForm(id,preOrderNo){
     var need=(Number(v.qtyBoxes)||0)*per+(Number(v.qtyUnits)||0);
     if(need<=0){alert('发货数量不能为0');return;}
     var hist=normDate(v.shipDate)<STOCK_CUTOFF;   /* 发货日期早于分界日：只记录发货，不扣库存 */
+    var noDeduct=isNoDeductProd(o.pid);            /* 免扣库存品种：只记录发货，不扣库存 */
     var res={log:[],shortage:0};
-    if(!hist){
+    if(!hist&&!noDeduct){
       res=deductStock(o.pid,need);
       if(res.shortage>0){
         if(!confirm('库存不足！需发 '+need+' 盒，当前库存仅 '+(need-res.shortage)+' 盒。仍要按库存量发货？'))return;
@@ -5435,13 +5448,14 @@ function openShipForm(id,preOrderNo){
       markDel(id);
       db.shipments=db.shipments.filter(function(x){return x.id!==id;});
     }
-    if(!hist)applyDeduct(res.log);
+    if(!hist&&!noDeduct)applyDeduct(res.log);
     var rec={id:uid(),orderNo:v.orderNo,shipDate:v.shipDate,pid:o.pid,prodLabel:o.prodLabel,
       qtyBoxes:v.qtyBoxes,qtyUnits:v.qtyUnits,totalUnits:(Number(v.qtyBoxes)||0)*per+(Number(v.qtyUnits)||0),
-      logistics:v.logistics,tracking:v.tracking,photo:v.photo,deductLog:hist?[]:res.log};
+      logistics:v.logistics,tracking:v.tracking,photo:v.photo,deductLog:(hist||noDeduct)?[]:res.log};
     db.shipments.push(rec);
     save();closeModal();render();
     if(hist)alert('发货日期早于 '+STOCK_CUTOFF+'，属历史补录：只生成发货记录，不扣减库存。');
+    else if(noDeduct)alert('该品种不从库存扣减：只生成发货记录，批号与数量按实际手动填写。');
   });
 }
 function shipOrderSel(sel){
@@ -5456,6 +5470,17 @@ function shipOrderSel(sel){
 }
 /* 批次件装量：跟随产品档案规格解析 */
 function batchPer(b){var p=findProd(b.pid);return p?prodPerBox(p):(Number(b.perBox)||1);}
+/* 免扣库存品种：这两个自销品种其他人也会发货、批号各异，本工作台不扣减库存，批号/数量改为手动输入。
+   按「自销 + 名称 + 规格」精确判定，避免误伤 OEM 版同名同规格品种。 */
+var NO_DEDUCT_PRODS=[{name:'妇洁舒洗液',spec:'100*100'},{name:'益气养血口服液',spec:'10*10*60'}];
+function isNoDeductProd(pid){
+  var p=findProd(pid);if(!p)return false;
+  if(String(p.cat||'')!=='自销')return false;
+  var n=String(p.name||'').trim(),s=String(p.spec||'').trim();
+  for(var i=0;i<NO_DEDUCT_PRODS.length;i++)
+    if(n===NO_DEDUCT_PRODS[i].name&&s===NO_DEDUCT_PRODS[i].spec)return true;
+  return false;
+}
 /* 按效期先出（FIFO）扣减库存 */
 function deductStock(pid,units){
   var log=[],need=units;
@@ -5575,7 +5600,8 @@ var STOCK_CUTOFF='2026-12-10';
 function autoShipImported(no,p,batchNo,need,shipDate){
   var per=prodPerBox(p),dl=[],short=0;
   var hist=normDate(shipDate)<STOCK_CUTOFF;
-  if(!hist){
+  var noDeduct=isNoDeductProd(p.id);
+  if(!hist&&!noDeduct){
     if(need>0){
       var res=deductStockBatch(p.id,batchNo,need);
       applyDeduct(res.log);dl=res.log;short=res.shortage;
@@ -5646,14 +5672,15 @@ function importShipExcel(input){
         if(!(boxes>0)){skip++;skipMsg.push('第'+(k+1)+'行：数量（件）缺失');continue;}
         var need=boxes*per;
         var hist=normDate(rec.shipDate)<STOCK_CUTOFF;   /* 历史补录：只生成物流记录，不扣库存 */
+        var noDeduct=isNoDeductProd(o.pid);              /* 免扣库存品种：只生成物流记录，不扣库存 */
         var log=[];
-        if(!hist){
+        if(!hist&&!noDeduct){
           var res=deductStock(o.pid,need);
           if(res.shortage>0){
             skip++;skipMsg.push('第'+(k+1)+'行：库存不足（需 '+need+' 盒），请先入库');continue;
           }
           applyDeduct(res.log);log=res.log;
-        }else histN++;
+        }else if(!hist)histN++;
         db.shipments.push({id:uid(),orderNo:o.no,shipDate:normDate(rec.shipDate)||today(),pid:o.pid,prodLabel:o.prodLabel,
           qtyBoxes:boxes,qtyUnits:0,totalUnits:need,logistics:rec.logistics||'',tracking:rec.tracking||'',photo:'',deductLog:log});
         added++;
