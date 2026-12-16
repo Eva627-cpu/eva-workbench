@@ -956,7 +956,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261216h',_verChecking=false;
+var APP_VER='20261216i',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -4483,7 +4483,7 @@ function openProdForm(id){
     {group:'业务员返利'},
     {key:'salesBaseCommission',label:'底价提成（%）',type:'number'},
     {key:'salesNetBonus',label:'挂网达标奖励（%）',type:'number'},
-    {key:'promoPolicy',label:'促销政策（纯销）',type:'textarea',full:true},
+    {key:'promoPolicy',label:'促销政策（纯销）',type:'number',hint:'填每盒促销金额（元），参与业务员返利计算'},
     {key:'netPrice',label:'挂网价格',type:'number'},
     {key:'contractEnd',label:'销售合同到期日',type:'date',hint:'仅 OEM 产品填写；到期前 30 天左侧导览「资料库」会显示提醒数字，并可在本产品「资料」里上传合同电子版'}
   ];
@@ -4497,7 +4497,7 @@ function openProdForm(id){
     if(v.cat!=='事业部'){              // 切换分类后清掉事业部专属字段，避免残留脏数据
       var sybKeys=['bizInvoiceRebate','bizNetRebate','salesBaseCommission','salesNetBonus'];
       for(var sk=0;sk<sybKeys.length;sk++)v[sybKeys[sk]]=0;
-      v.promoPolicy='';
+      v.promoPolicy=0;
     }
     if(id){var o=findProd(id);for(var k in v)o[k]=v[k];touch(o);}
     else{v.id=uid();v.created=today();db.products.push(v);}
@@ -9012,14 +9012,39 @@ function prodPrice(r,key){
   var v=Number(r&&r[key]);
   return (r&&r[key]!=null&&r[key]!==''&&!isNaN(v)&&v>0)?fmtM(v):'—';
 }
-/* 事业部产品：返点/返利百分比列（填的是百分比数字） */
-function prodPct(r,key){
-  var v=Number(r&&r[key]);
-  return (r&&r[key]!=null&&r[key]!==''&&!isNaN(v)&&v>0)?String(v)+'%':'—';
-}
+/* 事业部产品：返点/返利百分比导出值（填的是百分比数字，如 5 表示 5%） */
 function prodPctVal(r,key){
   var v=Number(r&&r[key]);
   return (r&&r[key]!=null&&r[key]!==''&&!isNaN(v)&&v>0)?v:'';
+}
+/* ===== 事业部产品返点/返利金额计算（列表与导出同源；百分比字段为百分数，供货价/促销政策为元/盒） =====
+   开票票折金额     = 供货价 × (1 − 开票票折%)
+   挂网达标返利金额 = 供货价 × 挂网达标返利%
+   业务员返利基数   = 供货价 × (1 − 开票票折% − 挂网达标返利%) − 促销政策
+   底价提成金额     = 业务员返利基数 × 底价提成%
+   挂网达标奖励金额 = 业务员返利基数 × 挂网达标奖励% */
+function prodSybN(r,k){var v=parseFloat(r&&r[k]);return isNaN(v)?0:v;}
+function prodSybBase(r){
+  return prodSybN(r,'supplyPrice')*(1-prodSybN(r,'bizInvoiceRebate')/100-prodSybN(r,'bizNetRebate')/100)
+    -prodSybN(r,'promoPolicy');
+}
+function prodSybAmt(r,key){
+  var s=prodSybN(r,'supplyPrice'),v=prodSybN(r,key);
+  if(key==='bizInvoiceRebate')return s*(1-v/100);
+  if(key==='bizNetRebate')return s*v/100;
+  return prodSybBase(r)*v/100;   /* salesBaseCommission / salesNetBonus */
+}
+/* 列表单元格：具体金额，后面括号内标注该项百分比 */
+function prodSybCell(r,key){
+  var v=prodSybN(r,key);
+  if(!v)return '—';
+  if(!(prodSybN(r,'supplyPrice')>0))return '<span class="hint">('+String(v)+'%)</span>';
+  return fmtM(prodSybAmt(r,key))+' <span class="hint">('+String(v)+'%)</span>';
+}
+/* 导出金额列：三位小数数值（无百分比或缺供货价时留空） */
+function prodSybAmtVal(r,key){
+  if(!prodSybN(r,key)||!(prodSybN(r,'supplyPrice')>0))return '';
+  return Math.round(prodSybAmt(r,key)*1000)/1000;
 }
 function renderProd(c){
   setPage(getMod('prod'),function(root){
@@ -9070,11 +9095,11 @@ function prodColsS(cat){
   if(syb){
     /* 事业部页签：按业务字段顺序补上商业返点/业务员返利/促销政策，并把「挂网价格」改叫「挂网价」 */
     var extra=[
-      {key:'bizInvoiceRebate',label:'商业返点·开票票折',fmt:function(r){return prodPct(r,'bizInvoiceRebate');}},
-      {key:'bizNetRebate',label:'商业返点·挂网达标返利',fmt:function(r){return prodPct(r,'bizNetRebate');}},
-      {key:'salesBaseCommission',label:'业务员返利·底价提成',fmt:function(r){return prodPct(r,'salesBaseCommission');}},
-      {key:'salesNetBonus',label:'业务员返利·挂网达标奖励',fmt:function(r){return prodPct(r,'salesNetBonus');}},
-      {key:'promoPolicy',label:'促销政策（纯销）',fmt:function(r){return esc(r.promoPolicy||'—');}}
+      {key:'bizInvoiceRebate',label:'商业返点·开票票折',fmt:function(r){return prodSybCell(r,'bizInvoiceRebate');}},
+      {key:'bizNetRebate',label:'商业返点·挂网达标返利',fmt:function(r){return prodSybCell(r,'bizNetRebate');}},
+      {key:'salesBaseCommission',label:'业务员返利·底价提成',fmt:function(r){return prodSybCell(r,'salesBaseCommission');}},
+      {key:'salesNetBonus',label:'业务员返利·挂网达标奖励',fmt:function(r){return prodSybCell(r,'salesNetBonus');}},
+      {key:'promoPolicy',label:'促销政策（纯销）',money:true,fmt:function(r){return prodPrice(r,'promoPolicy');}}
     ];
     var at=-1;
     for(var i=0;i<cols.length;i++){
@@ -9130,7 +9155,9 @@ function exportProd(){
       materialCnt:docCount('prod',p.id,'material'),
       bizInvoiceRebate:prodPctVal(p,'bizInvoiceRebate'),bizNetRebate:prodPctVal(p,'bizNetRebate'),
       salesBaseCommission:prodPctVal(p,'salesBaseCommission'),salesNetBonus:prodPctVal(p,'salesNetBonus'),
-      promoPolicy:p.promoPolicy||''});
+      promoPolicy:p.promoPolicy||'',
+      bizInvoiceRebateAmt:prodSybAmtVal(p,'bizInvoiceRebate'),bizNetRebateAmt:prodSybAmtVal(p,'bizNetRebate'),
+      salesBaseCommissionAmt:prodSybAmtVal(p,'salesBaseCommission'),salesNetBonusAmt:prodSybAmtVal(p,'salesNetBonus')});
   }
   exportXLS('产品档案',[
     {key:'seq',label:'序号'},{key:'cat',label:'产品分类'},{key:'name',label:'产品名称'},{key:'spec',label:'规格'},{key:'approveNo',label:'批准文号'},
@@ -9139,7 +9166,9 @@ function exportProd(){
     {key:'contractEnd',label:'合同到期日'},{key:'contractCnt',label:'销售合同份数'},{key:'materialCnt',label:'产品资料份数'},
     {key:'bizInvoiceRebate',label:'商业返点·开票票折(%)'},{key:'bizNetRebate',label:'商业返点·挂网达标返利(%)'},
     {key:'salesBaseCommission',label:'业务员返利·底价提成(%)'},{key:'salesNetBonus',label:'业务员返利·挂网达标奖励(%)'},
-    {key:'promoPolicy',label:'促销政策（纯销）'}
+    {key:'promoPolicy',label:'促销政策（纯销·元/盒）'},
+    {key:'bizInvoiceRebateAmt',label:'商业返点·开票票折金额(元)'},{key:'bizNetRebateAmt',label:'商业返点·挂网达标返利金额(元)'},
+    {key:'salesBaseCommissionAmt',label:'业务员返利·底价提成金额(元)'},{key:'salesNetBonusAmt',label:'业务员返利·挂网达标奖励金额(元)'}
   ],out);
 }
 /* 产品导入 Excel（支持模板 .xlsx 与导出的 .xls） */
