@@ -952,7 +952,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261216a',_verChecking=false;
+var APP_VER='20261216b',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -4696,8 +4696,10 @@ function downStockTpl(){
   }
 }
 /* ================= 销售订单 ================= */
+var ORDER_VIEWS=[{k:'month',t:'单月销售订单'},{k:'year',t:'年度销售统计'},{k:'all',t:'全部销售订单'}];
 function renderOrder(c){
   setPage(getMod('order'),function(root){
+    var vs=viewState.order||'month';
     root.innerHTML=
       toolBar([
         '<input class="search" id="orderSearch" placeholder="搜索订单号/代理商/客户名称/产品">',
@@ -4705,17 +4707,27 @@ function renderOrder(c){
         '<button class="btn pri" onclick="openOrderForm()">新建订单</button>',
         '<input type="file" id="orderImportFile" accept=".xlsx,.xls" style="display:none" onchange="importOrderExcel(this)">',
         '<button class="btn" onclick="document.getElementById(\'orderImportFile\').click()">导入Excel</button>',
-        '<button class="btn" onclick="exportOrder()">导出Excel</button>',
+        '<button class="btn" onclick="exportOrder(\''+vs+'\')">导出Excel</button>',
         '<button class="btn" onclick="downOrderTpl()">模板</button>',
         '<button class="btn" onclick="runAutoMatch()">自动匹配</button>'
       ])+
-      '<div class="card"><div class="card-bd" id="orderTbl"></div></div>';
-    drawOrder();
-    document.getElementById('orderSearch').oninput=debounce(drawOrder);
+      '<div class="card" style="margin-bottom:14px;padding:8px 16px;display:flex;justify-content:flex-end">'+tabsHTML('order',ORDER_VIEWS)+'</div>'+
+      '<div class="card"><div class="card-hd" id="orderTblHd"></div><div class="card-bd" id="orderTbl"></div></div>';
+    drawOrder(vs);
+    bindTabs('order',ORDER_VIEWS,function(){renderOrder(c);});
+    document.getElementById('orderSearch').oninput=debounce(function(){drawOrder(viewState.order||'month');});
   });
+}
+/* 当月订单月：本月有订单则取本月；否则回退到最近一个有订单的月份（按发货日期 shipDate 口径） */
+function curOrderYm(){
+  var cur=curYm(),i,m,last='';
+  for(i=0;i<db.orders.length;i++){if((db.orders[i].shipDate||'').slice(0,7)===cur)return cur;}
+  for(i=0;i<db.orders.length;i++){m=(db.orders[i].shipDate||'').slice(0,7);if(m&&m<cur&&m>last)last=m;}
+  return last||cur;
 }
 function filterOrder(){
   var rows=db.orders.slice();
+  if((viewState.order||'month')==='month'){var my=curOrderYm();rows=rows.filter(function(o){return (o.shipDate||'').slice(0,7)===my;});}
   var q=(document.getElementById('orderSearch')||{}).value||'';
   if(q)rows=rows.filter(function(o){return (o.no+o.agentName+o.custName+o.prodLabel).indexOf(q)>=0;});
   return rows;
@@ -4744,7 +4756,18 @@ function orderCols(){
     {key:'wr',label:'工作纪要',fmt:wrCell}
   ];
 }
-function drawOrder(){
+function drawOrder(vs){
+  vs=vs||viewState.order||'month';
+  var hd=document.getElementById('orderTblHd');
+  if(vs==='year'){
+    if(hd)hd.innerHTML='<h3>年度销售统计</h3>';
+    var y=curOrderYear();
+    document.getElementById('orderTbl').innerHTML=orderYearHTML(y);
+    return;
+  }
+  var my=curOrderYm();
+  if(hd)hd.innerHTML='<h3>'+(vs==='month'?('单月销售订单（'+my.replace('-','/')+'）'+(my!==curYm()?'<span class="tag warn" style="margin-left:8px">本月暂无订单，显示最近有订单月份</span>':'')):'全部销售订单')+'</h3>'
+    +'<div class="sp"><span class="tag ok">订单 '+filterOrder().length+' 行</span></div>';
   var rows=filterOrder().slice();
   sortDateAgentCust(rows,
     function(r){return r.shipDate;},
@@ -4759,7 +4782,40 @@ function drawOrder(){
     btns+='<button class="btn sm" onclick="openMatchPanel(\'order\',\''+r.no+'\')">匹配回款</button>';
     btns+='<button class="btn sm dgr" onclick="delOrder(\''+r.id+'\')">删除</button>';
     return btns;
-  },drawOrder,{key:function(r){return r.no;}},5);
+  },function(){drawOrder(viewState.order||'month');},{key:function(r){return r.no;}},5);
+}
+/* 年度销售统计：按发货日期归属年份，口径与订单列表「金额」列一致（amount） */
+function curOrderYear(){return String(viewState.orderYear||new Date().getFullYear());}
+function orderYearSel(el){viewState.orderYear=el.value;drawOrder('year');}
+function orderYearRows(y){return db.orders.filter(function(o){return (o.shipDate||'').slice(0,4)===String(y);});}
+function orderYearMonths(y){
+  var m=[],rows=orderYearRows(y);
+  for(var i=1;i<=12;i++)m.push({m:i,amt:0,cnt:0});
+  rows.forEach(function(o){var mm=parseInt((o.shipDate||'').slice(5,7),10);
+    if(mm>=1&&mm<=12){m[mm-1].amt+=Number(o.amount)||0;m[mm-1].cnt++;}});
+  return m;
+}
+function orderYearHTML(y){
+  var rows=orderYearRows(y),m=orderYearMonths(y);
+  var total=0,boxes=0,nos={};
+  rows.forEach(function(o){total+=Number(o.amount)||0;nos[o.no]=1;
+    boxes+= (Number(o.qtyBoxes)||0)*prodPerBox(findProd(o.pid))+(Number(o.qtyUnits)||0);});
+  var years={};db.orders.forEach(function(o){var yy=String(o.shipDate||'').slice(0,4);if(yy)years[yy]=1;});
+  years[String(new Date().getFullYear())]=1;
+  var ys=Object.keys(years).sort().reverse();
+  var h='<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px">'
+    +'<span>统计年份 <select onchange="orderYearSel(this)" style="width:100px">';
+  for(var i=0;i<ys.length;i++)h+='<option value="'+ys[i]+'"'+(ys[i]===String(y)?' selected':'')+'>'+ys[i]+'年</option>';
+  h+='</select></span><span class="tag ok">年度销售金额合计 '+fmtM(total)+' 元</span>'
+    +'<span class="tag c1">订单 '+Object.keys(nos).length+' 单</span><span class="tag c1">发货 '+fmtN(boxes)+' 盒</span></div>';
+  var max=0;m.forEach(function(x){if(x.amt>max)max=x.amt;});
+  h+='<div class="sec-title">月度销售额</div>';
+  if(max){m.forEach(function(x){h+='<div class="bar-row"><span class="bl" style="width:56px">'+x.m+'月</span><span class="bt"><span class="bf" style="width:'+(x.amt/max*100)+'%;background:linear-gradient(90deg,var(--accent-g1),var(--accent-d))"></span></span><span class="bv" style="width:120px">'+fmtM(x.amt)+' 元</span></div>';});}
+  else h+='<div class="empty">本年暂无订单金额</div>';
+  var byCat={};rows.forEach(function(o){var k=o.cat||'未分类';byCat[k]=(byCat[k]||0)+(Number(o.amount)||0);});
+  h+='<div class="sec-title" style="margin-top:16px">客户分类汇总</div>';
+  h+='<div>'+(Object.keys(byCat).map(function(k){return k+'：<b>'+fmtM(byCat[k])+'</b> 元';}).join('　')||'无')+'</div>';
+  return h;
 }
 /* ================= 销售订单表单：客户分类→代理商→客户名称联动 + 多产品明细 ================= */
 var OF={};
@@ -5221,14 +5277,21 @@ function delOrder(id){  var o=db.orders.filter(function(x){return x.id===id;})[0
   }
   save();render();
 }
-function exportOrder(){
+function exportOrder(vs){
+  vs=vs||viewState.order||'month';
+  if(vs==='year'){
+    var y=curOrderYear(),cols=[{key:'month',label:'月份'},{key:'amt',label:'销售金额',fmt:function(r){return fmtM(r.amt);}},{key:'cnt',label:'明细行数'}];
+    var m=orderYearMonths(y).map(function(x){return {month:x.m+'月',amt:x.amt,cnt:x.cnt};});
+    m.push({month:'年度合计',amt:sumCol(m,'amt'),cnt:sumCol(m,'cnt')});
+    exportXLS('年度销售统计',cols,m);return;
+  }
   var rows=smartFiltered('order',orderCols(),filterOrder()).slice();
   sortDateAgentCust(rows,
     function(r){return r.shipDate;},
     function(r){return r.agentName;},
     function(r){return r.custName;});
   sortWithinGroups(rows,function(r){return r.no;},prodNameSpecCmp(rowProdName,rowProdSpec));
-  exportXLS('销售订单',orderCols(),rows);
+  exportXLS(vs==='month'?'单月销售订单':'全部销售订单',orderCols(),rows);
 }
 /* 销售订单导入 Excel */
 function importOrderExcel(input){
@@ -6186,12 +6249,14 @@ function payOutRows(rows){
       var iv=Number(it.invoicePrice)||0,sp=Number(it.supplyPrice)||0,q=Number(it.qty)||0;
       var sub=Number(it.subtotal)||0;
       if(!sub&&iv&&q)sub=r2(iv*q);
+      var tip=Number(it.tipAmt)||0;
+      if(!tip&&shipType&&j===0)tip=Number(r.tipAmt)||0;   /* 已发货回款整单提点：只挂首行避免合计重复 */
       out.push({id:r.id,seq:i+1,chkHide:j>0,
         ym:payYm(r).replace('-','/'),shipNo:payShipNo(r),payDate:r.payDate||'',
         matchBy:r.matchBy||'',matchLevel:r.matchLevel||'',
         cat:r.cat||'',agentName:r.agentName||'',custName:r.custName||'',
         name:it.name||r.name||'',spec:it.spec||'',gift:!!it.gift,
-        qty:q,supplyPrice:sp,invoicePrice:iv,subtotal:sub,tipAmt:Number(it.tipAmt)||0,
+        qty:q,supplyPrice:sp,invoicePrice:iv,subtotal:sub,tipAmt:tip,
         amount:Number(r.amount)||0,rebate:Number(r.rebate)||0,refund:Number(r.refund)||0,
         invoice:r.invoice,shipStatus:(shipType?'已发货':'未发货'),ptype:r.type||'',oemTail:Number(r.oemTail)||0,prodoNos:(r.prodoNos||[]).slice()});
     }
@@ -6275,6 +6340,7 @@ function openPayForm(id,preOrderNo){
     basePrice:r?(Number(r.basePrice)||''):'',supplyPrice:r?(Number(r.supplyPrice)||''):'',invoicePrice:r?(Number(r.invoicePrice)||''):'',
     subtotal:r?(Number(r.subtotal)||0):0,refundBase:0,rebate:0,items:[],taxManual:!!(r&&r.taxManual),amountManual:!!id,
     refundManual:!!(r&&r.refundManual),
+    tipMode:r?(r.tipMode||'none'):'pct',tipVal:r?(Number(r.tipVal)||0):5,tipAmt:r?(Number(r.tipAmt)||0):0,
     prodoNos:r&&r.prodoNos?(r.prodoNos.slice()):[],oemActualAmt:r?(Number(r.oemActualAmt)||0):'',oemTailManual:!!(r&&r.oemTailManual),
     oemPrepaid:r?(Number(r.oemPrepaid)||0):0,oemTail:r?(Number(r.oemTail)||0):0,oemAmtManual:!!(r&&r.oemAmtManual)};
   if(r&&(payType(r)==='prepay'||payType(r)==='oempay'||payType(r)==='oemtail')&&r.items&&r.items.length){
@@ -6353,7 +6419,7 @@ function payCustChg(){
   else{payRefreshItemProds();payPolSoon();}
 }
 function payTypeChange(sel){
-  var keys=['payDate','cat','agentName','custName','amount','note','invoice','ym'];
+  var keys=['payDate','cat','agentName','custName','amount','note','invoice','ym','tipMode','tipVal'];
   for(var i=0;i<keys.length;i++){var el=document.querySelector('[data-k="'+keys[i]+'"]');if(el)PF[keys[i]]=el.value;}
   var taxEl=document.querySelector('[data-k="tax"]');if(taxEl)PF.tax=parseFloat(taxEl.value)||0;
   PF.type=sel.value;
@@ -6371,6 +6437,13 @@ function payShipSecHTML(){
     +'<label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" data-k="rebateOn" style="width:16px;height:16px" onchange="payRebateToggle(this)"'+(PF.rebateOn?' checked':'')+'>勾选计算返利</label>'
     +'<span id="payRebatePerBox" style="display:'+(PF.rebateOn?'inline-flex':'none')+';gap:6px;align-items:center">每盒返利 <input type="number" step="any" data-k="rebatePer" style="width:90px" value="'+esc(PF.rebatePer||'')+'" oninput="payShipCalc()"></span>'
     +'<span style="display:inline-flex;gap:6px;align-items:center">返利金额 <input type="number" step="any" data-k="rebate" readonly style="width:110px" value="'+esc(PF.rebate||'')+'"></span></div></div>';
+  h+='<div class="fitem full"><label>销售提点</label><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">'
+    +'<select data-k="tipMode" onchange="payShipTipModeChg(this)" style="width:170px">'
+    +'<option value="none"'+(PF.tipMode==='none'?' selected':'')+'>不提点</option>'
+    +'<option value="pct"'+(PF.tipMode==='pct'?' selected':'')+'>按回款金额的%提</option>'
+    +'<option value="box"'+(PF.tipMode==='box'?' selected':'')+'>按数量每盒提</option></select>'
+    +'<span id="payShipTipValBox" style="display:'+(PF.tipMode==='none'?'none':'inline-flex')+';gap:6px;align-items:center">'+payShipTipValHTML()+'</span>'
+    +'<span class="hint" id="payShipTipAmt">'+payShipTipAmtHTML()+'</span></div></div>';
   h+='<div class="fitem"><label>回款日期 <b>*</b></label><input type="date" data-k="payDate" value="'+esc(PF.payDate)+'"></div>';
   h+='<div class="fitem"><label>回款金额（元）<b>*</b>'+payAmountTagHTML()+'</label><input type="number" step="any" min="0" data-k="amount" value="'+esc(PF.amount)+'" oninput="payAmountInput(this)" title="可直接手动修改；改后不再被产品明细合计覆盖，清空输入框恢复自动"><div class="hint">可手动修改（改后标「手动」，清空恢复按明细合计）；整笔靠返款冲抵时填 0</div></div>';
   h+='<div class="fitem"><label>税金（元）</label><input type="number" step="any" data-k="tax" value="'+esc(PF.tax||'')+'" oninput="payShipTaxInput(this)"></div>';
@@ -6459,7 +6532,38 @@ function payShipCalc(){
   var tax=taxEl?parseFloat(taxEl.value)||0:0;
   if(!PF.refundManual)PF.refund=r2((Number(PF.refundBase)||0)-tax);   /* 手改过的返款金额保持不动 */
   setV('refund',PF.refund);
+  payShipTipCalc();   /* 数量变化 → 按每盒提的提点金额实时重算 */
 }
+/* 已发货回款 销售提点：pct=回款金额×比例，box=数量(盒)×每盒金额；手填参数自动算金额 */
+function payShipTipAmt(){
+  var m=PF.tipMode||'none',v=parseFloat(PF.tipVal)||0;
+  if(m==='pct')return r2((Number(PF.amount)||0)*v/100);
+  if(m==='box')return r2((Number(PF.qty)||0)*v);
+  return 0;
+}
+function payShipTipAmtHTML(){
+  var m=PF.tipMode||'none',v=parseFloat(PF.tipVal)||0;
+  if(m==='none')return '不提点';
+  if(!v)return '请填写提点'+(m==='pct'?'比例':'金额');
+  return '提点金额 <b>'+fmtM(payShipTipAmt())+' 元</b>';
+}
+function payShipTipValHTML(){
+  var m=PF.tipMode||'none';
+  if(m==='none')return '';
+  return (m==='pct'?'回款金额的 ':'每盒提 ')+'<input type="number" step="any" data-k="tipVal" style="width:90px" value="'+esc(PF.tipVal||'')+'" oninput="payShipTipValInput(this)"> '+(m==='pct'?'%':'元');
+}
+function payShipTipCalc(){
+  PF.tipAmt=payShipTipAmt();
+  var el=document.getElementById('payShipTipAmt');if(el)el.innerHTML=payShipTipAmtHTML();
+}
+function payShipTipModeChg(sel){
+  PF.tipMode=sel.value;
+  if(PF.tipMode!=='none'&&!(parseFloat(PF.tipVal)>0))PF.tipVal=(PF.tipMode==='pct'?5:1);
+  var box=document.getElementById('payShipTipValBox');
+  if(box){box.style.display=PF.tipMode==='none'?'none':'inline-flex';box.innerHTML=payShipTipValHTML();}
+  payShipTipCalc();
+}
+function payShipTipValInput(el){PF.tipVal=el.value;payShipTipCalc();}
 /* 已发货回款 税金手动修改：手改后勾选/取消订单不再覆盖；清空输入框恢复自动 */
 function payShipTaxInput(el){
   var v=parseFloat(el.value);
@@ -7095,14 +7199,14 @@ function payAmountInput(el){
   var v=parseFloat(el.value);
   if(isNaN(v)){
     PF.amountManual=false;
-    if(PF.type==='ship'){if(PF.subtotal)setV('amount',PF.subtotal);}
-    else if(PF.type==='oempay'){setV('amount',PF.oemPrepaid||'');}
-    else if(PF.type==='oemtail'){setV('amount',PF.oemTail||'');}
+    if(PF.type==='ship'){if(PF.subtotal){setV('amount',PF.subtotal);PF.amount=PF.subtotal;}}
+    else if(PF.type==='oempay'){setV('amount',PF.oemPrepaid||'');PF.amount=PF.oemPrepaid||0;}
+    else if(PF.type==='oemtail'){setV('amount',PF.oemTail||'');PF.amount=PF.oemTail||0;}
     else payPreTotals();
-    payAmountTagSync();return;
+    payAmountTagSync();if(PF.type==='ship')payShipTipCalc();return;
   }
   PF.amountManual=true;PF.amount=r2(v);
-  payAmountTagSync();
+  payAmountTagSync();if(PF.type==='ship')payShipTipCalc();
 }
 function savePayForm(id){
   var ymV=formVal('ym')||payYmFallbackVal();
@@ -7131,6 +7235,7 @@ function savePayForm(id){
     rec.basePrice=Number(PF.basePrice)||0;rec.supplyPrice=Number(PF.supplyPrice)||0;rec.invoicePrice=Number(PF.invoicePrice)||0;
     rec.subtotal=Number(PF.subtotal)||0;
     rec.rebateOn=!!PF.rebateOn;rec.rebatePer=rp;rec.rebate=r2(rp*(Number(PF.qty)||0));
+    rec.tipMode=PF.tipMode||'none';rec.tipVal=Number(PF.tipVal)||0;rec.tipAmt=Number(PF.tipAmt)||0;
     rec.refund=PF.refundManual?(parseFloat(formVal('refund'))||0):r2((Number(PF.refundBase)||0)-(parseFloat(formVal('tax'))||0));
   }else{
     rec.shipNo='';rec.items=[];rec.rebate=0;
