@@ -957,7 +957,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261216k',_verChecking=false;
+var APP_VER='20261216l',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1413,11 +1413,13 @@ var PROD_CATS=['自销','OEM'];
 var PROD_CAT_ORDER={'自销':0,'事业部':1,'OEM':2};   /* 保留事业部键仅为兼容尚未迁移的历史记录排序 */
 function prodCatOpts(){return PROD_CATS.map(function(c){return {v:c,t:c};});}
 function prodCatValid(c){return PROD_CATS.indexOf(c)>=0;}
-/* 产品档案页签：自销产品按「2026年价格 / 事业部价格」两套价格标准各一张表，OEM 独立 */
-var PROD_TABS=['2026','事业部','OEM'];
-var PROD_TAB_LABEL={'2026':'2026年价格','事业部':'事业部价格','OEM':'OEM产品'};
-var PROD_TAB_MODS={'2026':'prod','事业部':'prodsy','OEM':'prodoem'};
+/* 产品档案页签：自销产品「2026年价格 + 事业部价格」合并一页（不分页），OEM 独立 */
+var PROD_TABS=['自销','OEM'];
+var PROD_TAB_LABEL={'自销':'自销产品','OEM':'OEM产品'};
+var PROD_TAB_MODS={'自销':'prod','OEM':'prodoem'};
 function prodTabValid(t){return PROD_TABS.indexOf(t)>=0;}
+/* 兼容旧版停在的「2026年价格 / 事业部价格」页签状态 */
+function prodTabNorm(t){return (t==='2026'||t==='事业部')?'自销':(prodTabValid(t)?t:'自销');}
 /* 事业部价格字段（一套独立于 2026 年价格的价格标准） */
 var SYB_PRICE_FIELDS=['sybSupplyPrice','sybInvoiceRebate','sybNetRebate','sybBaseCommission','sybNetBonus','sybPromo','sybBasePrice'];
 var SYB_LEGACY_MAP={sybSupplyPrice:'supplyPrice',sybInvoiceRebate:'bizInvoiceRebate',sybNetRebate:'bizNetRebate',sybBaseCommission:'salesBaseCommission',sybNetBonus:'salesNetBonus',sybPromo:'promoPolicy',sybBasePrice:'basePrice'};
@@ -9105,7 +9107,7 @@ function filterProd(){
   if(q)rows=rows.filter(function(x){return (x.name+x.brand+x.spec+(x.cat||'')+(x.agent||'')+(x.custName||'')).indexOf(q)>=0;});
   return rows;
 }
-/* 产品档案列：tab = '2026'（2026年价格）/ '事业部'（事业部价格）/ 'OEM' */
+/* 产品档案列：tab = '自销'（2026年价格 + 事业部价格合并一页，不分页）/ 'OEM' */
 function prodColsS(tab){
   var cols=[
     {key:'cat',label:'产品分类',stk:true,w:44,fmt:function(r){return prodCatTag(r.cat);}},
@@ -9125,35 +9127,27 @@ function prodColsS(tab){
     {key:'contractEnd',label:'合同到期',fmt:function(r){return prodExpCell(r);}}
   ];
   if(tab==='OEM')return cols.filter(function(c){return c.key!=='netPrice';});
-  /* 自销两套价格标准：删客户分类/代理商/客户名称/销售合同/合同到期 */
-  var drop={custCat:1,agent:1,custName:1,docContract:1,contractEnd:1};
-  cols=cols.filter(function(c){return !drop[c.key];});
-  if(tab==='2026'){
-    /* 2026年价格：底价 / 供货价 / 开票单价 / 返利（元/盒）/ 代理商返点（%） */
-    cols=cols.filter(function(c){return c.key!=='netPrice';});
-    var extra=[
-      {key:'rebatePerBox',label:'返利（元/盒）',money:true,fmt:function(r){return prodPrice(r,'rebatePerBox');}},
-      {key:'agentRebate',label:'代理商返点（%）',money:true,fmt:function(r){return prodPctCell(r,'agentRebate');}}
-    ];
-    var at=-1;
-    for(var i=0;i<cols.length;i++)if(cols[i].key==='invoicePrice')at=i;
-    if(at>=0)cols=cols.slice(0,at+1).concat(extra,cols.slice(at+1));
-    else cols=cols.concat(extra);
-    return cols;
-  }
-  /* 事业部价格：供货价 → 商业返点（开票票折、挂网达标返利）→ 代理商返点（底价提成、挂网达标奖励）→ 促销 → 底价 */
+  /* 自销合并页：基本信息 → 2026年价格 5 列 → 事业部价格 7 列 → 产品资料；
+     两套价格里重名的底价/供货价/开票单价加前缀区分，其余沿用原有业务标签 */
   var keep={cat:1,name:1,spec:1,approveNo:1,brand:1};
   var head=cols.filter(function(c){return keep[c.key];});
+  var y2026=[
+    {key:'basePrice',label:'2026·底价',money:true,fmt:function(r){return prodPrice(r,'basePrice');}},
+    {key:'supplyPrice',label:'2026·供货价',money:true,fmt:function(r){return prodPrice(r,'supplyPrice');}},
+    {key:'invoicePrice',label:'2026·开票单价',money:true,fmt:function(r){return prodPrice(r,'invoicePrice');}},
+    {key:'rebatePerBox',label:'返利（元/盒）',money:true,fmt:function(r){return prodPrice(r,'rebatePerBox');}},
+    {key:'agentRebate',label:'2026·代理商返点（%）',money:true,fmt:function(r){return prodPctCell(r,'agentRebate');}}
+  ];
   var sybCols=[
-    {key:'sybSupplyPrice',label:'供货价',money:true,fmt:function(r){return prodPrice(r,'sybSupplyPrice');}},
+    {key:'sybSupplyPrice',label:'事业部·供货价',money:true,fmt:function(r){return prodPrice(r,'sybSupplyPrice');}},
     {key:'sybInvoiceRebate',label:'商业返点·开票票折',money:true,fmt:function(r){return prodSybCell(r,'sybInvoiceRebate');}},
     {key:'sybNetRebate',label:'商业返点·挂网达标返利',money:true,fmt:function(r){return prodSybCell(r,'sybNetRebate');}},
     {key:'sybBaseCommission',label:'代理商返点·底价提成',money:true,fmt:function(r){return prodSybCell(r,'sybBaseCommission');}},
     {key:'sybNetBonus',label:'代理商返点·挂网达标奖励',money:true,fmt:function(r){return prodSybCell(r,'sybNetBonus');}},
     {key:'sybPromo',label:'促销',money:true,fmt:function(r){return prodPrice(r,'sybPromo');}},
-    {key:'sybBasePrice',label:'底价',money:true,fmt:function(r){return prodPrice(r,'sybBasePrice');}}
+    {key:'sybBasePrice',label:'事业部·底价',money:true,fmt:function(r){return prodPrice(r,'sybBasePrice');}}
   ];
-  return head.concat(sybCols,cols.filter(function(c){return c.key==='docMaterial';}));
+  return head.concat(y2026,sybCols,cols.filter(function(c){return c.key==='docMaterial';}));
 }
 /* 产品档案统一排序（列表与导出同源）：产品分类 → 客户分类（省总→大包商→零散）→ 代理商首字母 → 产品名称首字母 → 规格数字小到大 */
 function prodArchiveSort(rows){
@@ -9167,14 +9161,13 @@ function prodArchiveSort(rows){
 }
 function drawProd(){
   var rows=prodArchiveSort(filterProd());
-  var groups={'2026':[],'事业部':[],'OEM':[]};
+  var groups={'自销':[],'OEM':[]};
   for(var g=0;g<rows.length;g++){
     var p=rows[g];
-    if(p.cat==='OEM')groups['OEM'].push(p);
-    else{groups['2026'].push(p);groups['事业部'].push(p);}  /* 自销产品同时出现在两套价格标准中 */
+    groups[p.cat==='OEM'?'OEM':'自销'].push(p);
   }
-  /* 页签切换：2026年价格 / 事业部价格 / OEM产品各一张表，筛选状态按 mod 独立 */
-  var tab=prodTabValid(viewState.prodTab)?viewState.prodTab:'2026';
+  /* 页签：自销产品（2026年价格 + 事业部价格合并一页）/ OEM产品，各自筛选状态按 mod 独立 */
+  var tab=prodTabNorm(viewState.prodTab);viewState.prodTab=tab;
   var list=groups[tab],h='<div class="tabs" style="margin-bottom:12px">';
   for(var c=0;c<PROD_TABS.length;c++){
     var t=PROD_TABS[c];
@@ -9187,7 +9180,7 @@ function drawProd(){
   var spans=document.querySelectorAll('#prodTbl .tabs span');
   for(var i=0;i<spans.length;i++)(function(sp){sp.onclick=function(){viewState.prodTab=sp.dataset.t;drawProd();};})(spans[i]);
 }
-/* 导出：一个产品一行，同时带上 2026年价格 与 事业部价格 两套列（与两个页签对应） */
+/* 导出：一个产品一行，同时带上 2026年价格 与 事业部价格 两套列（与自销合并页对应） */
 var PROD_EXPORT_COLS=[
   {key:'seq',label:'序号'},{key:'cat',label:'产品分类'},{key:'name',label:'产品名称'},{key:'spec',label:'规格'},{key:'approveNo',label:'批准文号'},
   {key:'custCat',label:'客户分类'},{key:'agent',label:'代理商'},{key:'custName',label:'客户名称'},{key:'brand',label:'商标'},
