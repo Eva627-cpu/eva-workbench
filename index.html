@@ -928,6 +928,12 @@ function pullCloud(){
       try{cloud=JSON.parse(content);}catch(e){cloud=null;}
       if(cloud&&Array.isArray(cloud.orders)){
         var ct=Number(cloud._t)||0,lt=Number(db._t)||0;
+        /* 云端与本地最后一次推送时间戳一致 → 两端数据完全相同：跳过备份/合并/自愈/自动匹配/重绘/回传，
+           避免每 20s 周期无谓的全表扫描与整库 localStorage 读写造成周期性卡顿 */
+        if(ct===lt&&lt>0&&!_dirty&&!_uploading&&!_HEALED){
+          cloudStatus('已连接云端 · '+new Date().toLocaleTimeString('zh-CN',{hour12:false}));
+          return;
+        }
         backupLocal(); // 合并前备份本地数据（救援保险）
         ensureStruct(cloud);
         var changed=mergeCloud(cloud);
@@ -960,17 +966,21 @@ function pullCloud(){
   });
 }
 /* ---- 多设备自动同步：每20秒静默拉取一次；窗口切回前台时立即拉取 ---- */
+var _lastPullAt=0;
 function autoPull(){
-  if(!cloudReady||_uploading||cloudPulling)return;
+  if(!cloudReady||_uploading||cloudPulling||document.hidden)return;
+  var now=Date.now();
+  if(now-_lastPullAt<3000)return;  /* 切窗/聚焦重复触发时 3 秒内不重复请求 */
+  _lastPullAt=now;
   pullCloud();
 }
 setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261217g',_verChecking=false;
+var APP_VER='20261217h',_verChecking=false;
 function checkVer(){
-  if(_verChecking||!/github\.io$/.test(location.hostname))return;
+  if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
   fetch(location.href.split('#')[0].replace(/\?.*$/,'')+'?v='+Date.now(),{cache:'no-store'})
     .then(function(r){return r.text();})
@@ -1714,9 +1724,7 @@ function stkLayout(){
   }
 }
 /* 明细表高度自适应：按表格实际位置算到屏幕底部，页面（工作台最右）不再出现第二条竖滚动条；
-   手机端还要扣掉底部固定导航条的高度 */
-/* 明细表高度自适应：按表格实际位置算到屏幕底部，页面（工作台最右）不再出现第二条竖滚动条；
-   长表单模块（表格起始位置已在屏幕之外）保持默认高度、由页面自身滚动 */
+   手机端还要扣掉底部固定导航条的高度；长表单模块（表格起始位置已在屏幕之外）保持默认高度、由页面自身滚动 */
 function fitTblH(){
   var ih=window.innerHeight,list=document.querySelectorAll('.tbl-scroll');
   var navPad=6,sb=document.querySelector('.sidebar');
@@ -8484,7 +8492,6 @@ var DOC_RAW='https://gist.githubusercontent.com/Eva627-cpu/'+DOC_GIST_ID+'/raw/'
 var DOC_MAX_MB=30;      // 单个文件大小上限（GitHub 通道实测稳定支持 25MB+）
 var DOC_IMG_MAX=2200;   // 资料图片最长边（证书/合同文字需清晰可读，不用台账照片的 900px）
 var DOC_KINDS={contract:'销售合同',material:'产品资料',first:'企业首营资料'};
-var DOC_FIRST_CATS=['营业执照','药品生产许可证','GMP证书','质量体系文件','产品注册批件','检验报告','授权委托书','开票资料','其他'];
 var DOC_UP={scope:'',kind:'',refId:''};
 var _docPanel={redraw:null};
 
@@ -8693,7 +8700,6 @@ function docCanPreview(d){
   if(d.form==='img')return true;
   return /\.pdf$/i.test(String(d.name||''));
 }
-function docPreviewLabel(d){return d.form==='img'?'查看':(docCanPreview(d)?'预览':'打开');}
 function docPreview(d){
   if(!docCanPreview(d)){docDownload(d);return;}
   if(d.form==='img'){
