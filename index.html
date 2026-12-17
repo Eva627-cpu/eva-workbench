@@ -968,7 +968,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261217f',_verChecking=false;
+var APP_VER='20261217g',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2753,23 +2753,19 @@ function obXlsxPage(r,rows,pi,pn,sub,total,base){
   a[7]=cell('此单为公司出库专用票据　第'+(pi+1)+'页 共'+pn+'页',OB_XS.right);obAddRow(a,15.75);merge(ri-1,0,6);merge(ri-1,7,11);
   return o;
 }
-/* 单张出库单 → 一个 worksheet 的 XML（多页连续排布 + 行分页符） */
-function obXlsxSheetXML(rec){
+/* 单张纸（一页 18 行）→ 一个 worksheet：每页独立 sheet，打印标准内置，导出后无需手动调节 */
+function obXlsxSheetXML(rec,pi,pn){
   obSyncProdFields(rec.rows||[]);
   var rows=(rec.rows||[]).filter(function(x){return x&&x.name;});
-  var total=obTotalOf(rec),pn=Math.max(1,Math.ceil(rows.length/OB_PPAGE)),all=[],H=[],merges=[],breaks=[];
-  for(var p=0;p<pn;p++){
-    var sub=0;
-    for(var i=p*OB_PPAGE;i<Math.min((p+1)*OB_PPAGE,rows.length);i++)sub+=obAmtOf(rows[i]);
-    var pg=obXlsxPage(rec,rows,p,pn,Math.round(sub*1000)/1000,total,p*18);
-    for(var q=0;q<pg.rows.length;q++){all.push(pg.rows[q]);H.push(pg.heights[q]);}
-    for(var m=0;m<pg.merges.length;m++)merges.push(pg.merges[m]);
-    if(p<pn-1)breaks.push((p+1)*18);
-  }
+  pi=pi||0;pn=pn||Math.max(1,Math.ceil(rows.length/OB_PPAGE));
+  var total=obTotalOf(rec),sub=0;
+  for(var i=pi*OB_PPAGE;i<Math.min((pi+1)*OB_PPAGE,rows.length);i++)sub+=obAmtOf(rows[i]);
+  var pg=obXlsxPage(rec,rows,pi,pn,Math.round(sub*1000)/1000,total,0);
+  var all=pg.rows,H=pg.heights,merges=pg.merges;
   var xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     +'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
     +'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
-    +'<dimension ref="A1:L'+(pn*18)+'"/><sheetViews><sheetView workbookViewId="0"/></sheetViews>'
+    +'<dimension ref="A1:L18"/><sheetViews><sheetView workbookViewId="0"/></sheetViews>'
     +'<sheetFormatPr defaultRowHeight="15"/><cols>';
   for(var c=0;c<12;c++)xml+='<col min="'+(c+1)+'" max="'+(c+1)+'" width="'+OB_XCW[c]+'" customWidth="1"/>';
   xml+='</cols><sheetData>';
@@ -2785,17 +2781,14 @@ function obXlsxSheetXML(rec){
   }
   xml+='</sheetData><mergeCells count="'+merges.length+'">';
   for(var k=0;k<merges.length;k++)xml+='<mergeCell ref="'+obColName(merges[k].c1)+(merges[k].r+1)+':'+obColName(merges[k].c2)+(merges[k].r+1)+'"/>';
+  /* 打印标准：24cm×14cm 自定义纸（不写 orientation，避免方向交换）、忽略打印机默认纸张、
+     1 页宽 × 1 页高自动缩放、约 2mm 页边距、水平居中；配合 fitToPage=1，Excel/WPS 打开即按此打印 */
   xml+='</mergeCells><printOptions horizontalCentered="1"/>'
-    +'<pageMargins left="0" right="0" top="0" bottom="0" header="0" footer="0"/>'
-    +'<pageSetup orientation="landscape" paperWidth="24cm" paperHeight="14cm" fitToWidth="1" fitToHeight="0"/>';
-  if(breaks.length){
-    xml+='<rowBreaks count="'+breaks.length+'" manualBreakCount="'+breaks.length+'">';
-    for(var b=0;b<breaks.length;b++)xml+='<brk id="'+breaks[b]+'" max="16383" man="1"/>';
-    xml+='</rowBreaks>';
-  }
+    +'<pageMargins left="0.08" right="0.08" top="0.08" bottom="0.08" header="0" footer="0"/>'
+    +'<pageSetup paperWidth="24cm" paperHeight="14cm" usePrinterDefaults="0" fitToWidth="1" fitToHeight="1"/>';
   return xml+'</worksheet>';
 }
-/* 组装完整 xlsx 包；sheets = [{name,rec}] */
+/* 组装完整 xlsx 包；sheets = [{name,rec}]；单据超 9 行明细时每页拆成独立 worksheet */
 function obXlsxFiles(sheets){
   var files=[],ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     +'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -2807,16 +2800,24 @@ function obXlsxFiles(sheets){
     +'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>';
   var wr='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
-  for(var i=0;i<sheets.length;i++){
+  var items=[],dns='';
+  for(var s=0;s<sheets.length;s++){
+    var rr=(sheets[s].rec.rows||[]).filter(function(x){return x&&x.name;});
+    var pnx=Math.max(1,Math.ceil(rr.length/OB_PPAGE));
+    for(var p=0;p<pnx;p++)items.push({name:pnx>1?(sheets[s].name+'-'+(p+1)):sheets[s].name,rec:sheets[s].rec,pi:p,pn:pnx});
+  }
+  for(var i=0;i<items.length;i++){
     var si=i+1;
     ct+='<Override PartName="/xl/worksheets/sheet'+si+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
-    wb+='<sheet name="'+obXmlEsc(sheets[i].name)+'" sheetId="'+si+'" r:id="rId'+si+'"/>';
+    wb+='<sheet name="'+obXmlEsc(items[i].name)+'" sheetId="'+si+'" r:id="rId'+si+'"/>';
     wr+='<Relationship Id="rId'+si+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+si+'.xml"/>';
-    files.push({name:'xl/worksheets/sheet'+si+'.xml',data:obXlsxSheetXML(sheets[i].rec)});
+    dns+='<definedName name="_xlnm.Print_Area" localSheetId="'+i+'">'
+      +obXmlEsc("'"+String(items[i].name).replace(/'/g,"''")+"'")+'!$A$1:$L$18</definedName>';
+    files.push({name:'xl/worksheets/sheet'+si+'.xml',data:obXlsxSheetXML(items[i].rec,items[i].pi,items[i].pn)});
   }
   ct+='</Types>';
-  wb+='</sheets></workbook>';
-  wr+='<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  wb+='</sheets><definedNames>'+dns+'</definedNames></workbook>';
+  wr+='<Relationship Id="rId'+(items.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
   files.push(
     {name:'[Content_Types].xml',data:ct},
     {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
