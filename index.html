@@ -646,9 +646,10 @@ body[data-mod="doc"] #content{padding-bottom:82px}
 .ob-rows input{width:100%;min-width:60px;box-sizing:border-box;padding:5px 6px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;text-align:center}
 .ob-rows td.num-r input{text-align:right;font-weight:600;font-size:12.5px;min-width:88px}
 .ob-prev{overflow:auto}
-.ob-prev .ob-page{box-shadow:var(--shadow);margin:0 auto 14px}
+.card .card-bd.ob-prev{padding-bottom:18px}
+.ob-prev .ob-page{box-shadow:var(--shadow);margin:0 auto 18px;border-radius:4px}
 #wdBody .ob-page{box-shadow:none;margin:0;min-height:0;width:24cm;transform-origin:top left}
-.ob-page{width:24cm;min-height:13.8cm;background:#fff;color:#000;font-family:'SimSun','宋体',serif;padding:5mm 7mm;box-sizing:border-box;display:flex;flex-direction:column}
+.ob-page{width:24cm;min-height:13.8cm;background:#fff;color:#000;font-family:'SimSun','宋体',serif;padding:9mm 12mm;box-sizing:border-box;display:flex;flex-direction:column}
 .ob-title{font-size:18pt;font-weight:700;text-align:center;letter-spacing:2px;white-space:nowrap;font-family:'SimHei','黑体',sans-serif}
 .ob-info{display:grid;grid-template-columns:1fr auto auto;gap:2px 20px;font-size:10pt;margin:4px 0 3px}
 .ob-tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:10pt;flex:1 1 auto}
@@ -967,7 +968,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261217e',_verChecking=false;
+var APP_VER='20261217f',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2181,7 +2182,7 @@ function obPageHTML(r,rows,pi,pn,sub,total){
     +'<span>收货地址：'+esc(r.addr||'')+'</span><span></span><span>销售日期：'+esc(r.saleDate||'')+'</span>'
     +'</div>'
     +'<table class="ob-tbl"><colgroup>'
-    +'<col style="width:14.59%"><col style="width:9.95%"><col style="width:10.61%"><col style="width:5.55%"><col style="width:7.43%"><col style="width:3.70%">'
+    +'<col style="width:15.59%"><col style="width:9.95%"><col style="width:9.61%"><col style="width:5.55%"><col style="width:7.43%"><col style="width:3.70%">'
     +'<col style="width:6.10%"><col style="width:7.16%"><col style="width:9.68%"><col style="width:8.36%"><col style="width:8.36%"><col style="width:8.49%">'
     +'</colgroup><thead><tr><th>药品通用名称</th><th>批准文号</th><th>规格</th><th>件装量</th><th>剂型</th><th>单位</th><th>数量</th><th class="num-r">单价</th><th class="num-r">金额</th><th>批号</th><th>生产日期</th><th>有效期至</th></tr></thead><tbody>';
   for(var i=0;i<OB_PPAGE;i++){
