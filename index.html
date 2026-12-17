@@ -967,7 +967,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261217a',_verChecking=false;
+var APP_VER='20261217b',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2634,143 +2634,196 @@ function obPairOf(r){   /* 同一订单的正/负配对单 */
   }
   return null;
 }
-/* ---- 导出 Excel（.xls，24cm×14cm）：Excel/WPS 专用渲染 ----
-   Excel 的 HTML 引擎不认浏览器的 flex/grid、百分比 colgroup、table-layout:fixed，
-   之前直接复用预览 HTML 导致：列宽随内容乱缩、合并单元格错位。这里改用：
-   单一表格 + 固定像素列宽(col width) + 每个单元格内联样式 + 真 colspan 合并，
-   版式与预览一致（标题居中 / 信息两行 / 12 列明细 / 表尾合并 / 落款）。 */
-/* Excel 导出 .xls（24cm×14cm）：版式按用户模板精确定制
-   列宽取用户在 Excel 读取的「列宽」（字符单位），按 Excel 标准换算 px=char*7+5，
-   mso-width-alt=px*256/7（Excel 内部 1/256 字符单位）；行高 pt；合并/字体按模板；
-   批准文号、收货地址内容过长允许换行。 */
-var OB_XLS_STYLE='@page{size:24cm 14cm;margin:0}'
- +'body{margin:0;font-family:\'SimSun\',\'宋体\',serif;color:#000}';
-var OB_XCW=[13.75,9.38,10.00,6,4.62,4.6,6.25,6.75,9.12,7.88,7.88,8.00]; /* Excel 列宽（字符）A-L：D=6 / F=4.6 */
-/* 行高 pt：1 行 34.5 / 2-3 行 13.5 / 4-14 行 21.75 / 15-18 行 15.75（见下方各 tr） */
-/* Excel 单元格：colspan 合并、对齐、边框、字号全部内联（Excel 不读 class 选择器）。font 可指定黑体 */
-function obXc(txt,colspan,align,bold,fs,border,font,n3){
-  var st='font-family:'+(font||"'SimSun','宋体',serif")+';font-size:'+(fs||10)+'pt;'
-       +'text-align:'+(align||'center')+';vertical-align:middle;'
-       +(bold?'font-weight:bold;':'')
-       +(border===false?'border:0;':'border:1px solid #000;')
-       +(n3?'mso-number-format:&quot;0.000&quot;;':'')   /* 单价/金额/小计强制 3 位小数，避免 Excel 按「常规」吞掉尾零 */
-       +'padding:1px 2px;white-space:normal;word-break:break-all;';
-  return '<td'+(colspan>1?' colspan="'+colspan+'"':'')+' style="'+st+'">'+txt+'</td>';
-}
-/* Excel 数值单元格文本：不带千分位、固定 3 位小数，配合 mso-number-format 让 Excel 显示为数值且保留三位 */
-function obX3(v){var n=Number(v);return (isFinite(n)?n:0).toFixed(3);}
-function obXlsPageHTML(r,rows,pi,pn,sub,total,brk){
-  var st=r.staff||{},h='';
-  h+='<table cellspacing="0" cellpadding="0" style="border-collapse:collapse;'+(brk?'page-break-after:always;':'')+'"><colgroup>';
-  for(var c=0;c<12;c++){
-    var px=Math.round(OB_XCW[c]*7+5);
-    h+='<col width="'+px+'" style="width:'+(px*0.75).toFixed(2)+'pt;mso-width-source:userset;mso-width-alt:'+Math.round(px*256/7)+';">';
+/* ---- 导出 Excel（.xlsx 原生可编辑）：细边框 + 可调列宽 ----
+   旧版把 HTML 伪装成 .xls，Excel/WPS 以「网页/只读」方式打开，单元格不可编辑、列宽不能拖；
+   这里改为生成真正的 OOXML .xlsx（自写 ZIP store 打包，不依赖外部库）：
+   border style="thin" 细边框、列宽只是初始宽度可自由拖拽、无 sheetProtection 完全可编辑，
+   版式沿用 24cm×14cm / 每页 18 行 / 12 列 / 合并单元格 / 单价·金额·本页小计三位小数。 */
+var OB_XCW=[13.75,9.38,10.00,6,4.62,4.6,6.25,6.75,9.12,7.88,7.88,8.00]; /* 初始列宽（字符），Excel/WPS 中可拖拽调整 */
+var OB_XS={plain:1,head:2,num3:3,left:4,right:5,title:6}; /* 单元格样式编号，对应 styles.xml 的 cellXfs */
+/* ---- 最小 ZIP 打包（store 模式，无压缩；文件名均为 ASCII） ---- */
+var OB_CRC=(function(){var t=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}return t;})();
+function obCrc32(u8){var c=0xFFFFFFFF;for(var i=0;i<u8.length;i++)c=OB_CRC[(c^u8[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function obZipStore(files){
+  function u16(v){return [v&255,(v>>8)&255];}
+  function u32(v){return [v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255];}
+  var enc=new TextEncoder(),parts=[],cd=[],off=0,i,j;
+  for(i=0;i<files.length;i++){
+    var nm=enc.encode(files[i].name),da=enc.encode(files[i].data),crc=obCrc32(da);
+    var lh=[].concat([0x50,0x4b,0x03,0x04],u16(20),u16(0),u16(0),u16(0),u16(0),u32(crc),u32(da.length),u32(da.length),u16(nm.length),u16(0));
+    parts.push(new Uint8Array(lh),nm,da);
+    var ch=[].concat([0x50,0x4b,0x01,0x02],u16(20),u16(20),u16(0),u16(0),u16(0),u16(0),u32(crc),u32(da.length),u32(da.length),u16(nm.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(off));
+    cd.push(new Uint8Array(ch),nm);
+    off+=lh.length+nm.length+da.length;
   }
-  h+='</colgroup><tbody>';
+  var cdLen=0;for(j=0;j<cd.length;j++)cdLen+=cd[j].length;
+  var eo=new Uint8Array([].concat([0x50,0x4b,0x05,0x06],u16(0),u16(0),u16(files.length),u16(files.length),u32(cdLen),u32(off),u16(0)));
+  return new Blob(parts.concat(cd,[eo]),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function obColName(n){var s='';n++;while(n>0){var m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=(n-m-1)/26;}return s;}
+function obXmlEsc(s){return esc(s).replace(/'/g,'&apos;');}
+/* 批准文号纯文本版（换行用 \n，配合 wrapText；预览/打印仍用带 <br> 的 obApproveNL） */
+function obApproveTxt(v){
+  var raw=String(v==null?'':v),m=raw.match(/^(国[\s\S]{0,3}字)/);
+  return (m&&m[1].length<raw.length)?m[1]+'\n'+raw.slice(m[1].length):raw;
+}
+/* 样式表：thin 细边框（不加粗）、宋体 10pt / 黑体 18pt、0.000 数字格式、自动换行 */
+function obXlsxStyles(){
+  var bd='<left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right>'
+        +'<top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/>';
+  function xf(numFmt,font,border,align){
+    return '<xf numFmtId="'+numFmt+'" fontId="'+font+'" fillId="0" borderId="'+border+'" xfId="0"'
+      +' applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'+align+'" vertical="center" wrapText="1"/></xf>';
+  }
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    +'<numFmts count="1"><numFmt numFmtId="164" formatCode="0.000"/></numFmts>'
+    +'<fonts count="3"><font><sz val="10"/><name val="宋体"/><family val="3"/></font>'
+    +'<font><sz val="10"/><b/><name val="宋体"/><family val="3"/></font>'
+    +'<font><sz val="18"/><b/><name val="黑体"/><family val="3"/></font></fonts>'
+    +'<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
+    +'<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>'+bd+'</border></borders>'
+    +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+    +'<cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+    +xf(0,0,1,'center')+xf(0,1,1,'center')+xf(164,0,1,'center')+xf(0,0,0,'left')+xf(0,0,0,'right')+xf(0,2,0,'center')
+    +'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+}
+/* 单页 18 行 × 12 列的单元格矩阵；base 为该页第一行的绝对行号（0-based）。文本统一在写 XML 时转义 */
+function obXlsxPage(r,rows,pi,pn,sub,total,base){
+  var st=r.staff||{},o={rows:[],heights:[],merges:[]},ri=0;
+  function cell(v,s,n){return {v:v,s:s,n:!!n};}
+  function blank(s){var a=[];for(var c=0;c<12;c++)a.push(cell('',s));return a;}
+  function obAddRow(a,h){o.rows.push(a);o.heights.push(h);ri++;}
+  function merge(rr,c1,c2){if(c2>c1)o.merges.push({r:base+rr,c1:c1,c2:c2});}
   /* 1 行：A-L 合并，黑体 18pt 加粗 */
-  h+='<tr style="height:34.5pt"><td colspan="12" style="border:0;text-align:center;font-size:18pt;font-weight:bold;font-family:\'SimHei\',\'黑体\',sans-serif;padding:2px">'+esc(OB_COMPANY)+'产品出库单（随货同行单）</td></tr>';
-  /* 2 行：收货单位 A-D / 发货日期 E-H / I 空列占位 / 单号 J-L */
-  h+='<tr style="height:13.5pt">'+obXc('收货单位：'+esc(r.custName||''),4,'left',false,10,false)
-     +obXc('发货日期：'+esc(r.shipDate||''),4,'left',false,10,false)
-     +obXc('',1,'left',false,10,false)
-     +obXc('单号：'+esc(r.no||''),3,'right',false,10,false)+'</tr>';
+  var a=blank(OB_XS.title);a[0]=cell(OB_COMPANY+'产品出库单（随货同行单）',OB_XS.title);obAddRow(a,34.5);merge(ri-1,0,11);
+  /* 2 行：收货单位 A-D / 发货日期 E-H / I 空列 / 单号 J-L */
+  a=blank(OB_XS.left);
+  a[0]=cell('收货单位：'+(r.custName||''),OB_XS.left);
+  a[4]=cell('发货日期：'+(r.shipDate||''),OB_XS.left);
+  a[9]=cell('单号：'+(r.no||''),OB_XS.right);
+  obAddRow(a,13.5);merge(ri-1,0,3);merge(ri-1,4,7);merge(ri-1,9,11);
   /* 3 行：收货地址 A-I / 销售日期 J-L */
-  h+='<tr style="height:13.5pt">'+obXc('收货地址：'+esc(r.addr||''),9,'left',false,10,false)
-     +obXc('销售日期：'+esc(r.saleDate||''),3,'right',false,10,false)+'</tr>';
-  /* 4 行表头 + 5-13 行明细（9 行）：21.75pt */
-  var heads=['药品通用名称','批准文号','规格','件装量','剂型','单位','数量','单价','金额','批号','生产日期','有效期至'],th='';
-  for(var i2=0;i2<12;i2++)th+=obXc(heads[i2],1,'center',true,10,true);
-  h+='<tr style="height:21.75pt">'+th+'</tr>';
+  a=blank(OB_XS.left);a[0]=cell('收货地址：'+(r.addr||''),OB_XS.left);a[9]=cell('销售日期：'+(r.saleDate||''),OB_XS.right);
+  obAddRow(a,13.5);merge(ri-1,0,8);merge(ri-1,9,11);
+  /* 4 行表头 */
+  var heads=['药品通用名称','批准文号','规格','件装量','剂型','单位','数量','单价','金额','批号','生产日期','有效期至'];
+  a=[];for(var i2=0;i2<12;i2++)a.push(cell(heads[i2],OB_XS.head));obAddRow(a,21.75);
+  /* 5-13 行明细（9 行）：单价/金额为数值，数字格式 0.000 保留三位小数 */
   for(var i=0;i<OB_PPAGE;i++){
-    var row=rows[pi*OB_PPAGE+i],td='';
+    var row=rows[pi*OB_PPAGE+i];a=blank(OB_XS.plain);
     if(row&&row.name){
       var amt=obAmtOf(row);
-      var vals=[esc(row.name),obApproveNL(row.approveNo),esc(row.spec||''),esc(row.pack||''),esc(row.dosage||''),esc(row.unit||'盒'),esc(row.qty||''),obX3(row.price),obX3(amt),esc(row.batchNo||''),esc(row.prodDate||''),esc(row.expire||'')];
-      for(var c2=0;c2<12;c2++)td+=obXc(vals[c2],1,'center',false,10,true,null,c2===7||c2===8);   /* 单价(H)/金额(I) 固定 3 位小数 */
-    }else for(var c3=0;c3<12;c3++)td+=obXc('&nbsp;',1,'center',false,10,true);
-    h+='<tr style="height:21.75pt">'+td+'</tr>';
+      var vals=[row.name,obApproveTxt(row.approveNo),row.spec||'',row.pack||'',row.dosage||'',row.unit||'盒',row.qty||'',
+                (Number(row.price)||0).toFixed(3),(Number(amt)||0).toFixed(3),row.batchNo||'',row.prodDate||'',row.expire||''];
+      for(var c2=0;c2<12;c2++)a[c2]=cell(vals[c2],(c2===7||c2===8)?OB_XS.num3:OB_XS.plain,c2===7||c2===8);
+    }
+    obAddRow(a,21.75);
   }
-  /* 14 行合计：金额大写+总计 A-I / J「本页小计」/ K-L 具体金额 */
-  h+='<tr style="height:21.75pt">'
-     +obXc('金额合计大写：'+numCNY(total)+'　总计：'+fmtM(total)+' 元',9,'center',false,10,true)
-     +obXc('本页小计',1,'center',false,10,true)
-     +obXc(obX3(sub),2,'center',false,10,true,null,true)+'</tr>';
-  /* 15-18 行落款：15.75pt，无边框 */
-  h+='<tr style="height:15.75pt">'+obXc('销售员 '+esc(st.sale||''),3,'left',false,10,false)
-     +obXc('开票员 '+esc(st.ticket||''),3,'left',false,10,false)
-     +obXc('发货员 '+esc(st.shipper||''),3,'left',false,10,false)
-     +obXc('复核员 '+esc(st.check||''),3,'right',false,10,false)+'</tr>';
-  h+='<tr style="height:15.75pt">'+obXc('生产企业（上市许可持有人）：'+esc(OB_COMPANY),12,'left',false,10,false)+'</tr>';
-  h+='<tr style="height:15.75pt">'+obXc('地址：'+esc(OB_ADDR),7,'left',false,10,false)+obXc('电话：'+esc(OB_TEL),5,'right',false,10,false)+'</tr>';
-  h+='<tr style="height:15.75pt">'+obXc('药品属特殊商品：非质量问题概不退换！',7,'left',false,10,false)+obXc('此单为公司出库专用票据　第'+(pi+1)+'页 共'+pn+'页',5,'right',false,10,false)+'</tr>';
-  return h+'</tbody></table>';
+  /* 14 行合计：金额大写+总计 A-I / J 本页小计 / K-L 具体金额 */
+  a=blank(OB_XS.plain);
+  a[0]=cell('金额合计大写：'+numCNY(total)+'　总计：'+fmtM(total)+' 元',OB_XS.plain);
+  a[9]=cell('本页小计',OB_XS.plain);a[10]=cell((Number(sub)||0).toFixed(3),OB_XS.num3,true);
+  obAddRow(a,21.75);merge(ri-1,0,8);merge(ri-1,10,11);
+  /* 15-18 行落款，无边框 */
+  a=blank(OB_XS.left);
+  a[0]=cell('销售员 '+(st.sale||''),OB_XS.left);a[3]=cell('开票员 '+(st.ticket||''),OB_XS.left);
+  a[6]=cell('发货员 '+(st.shipper||''),OB_XS.left);a[9]=cell('复核员 '+(st.check||''),OB_XS.right);
+  obAddRow(a,15.75);merge(ri-1,0,2);merge(ri-1,3,5);merge(ri-1,6,8);merge(ri-1,9,11);
+  a=blank(OB_XS.left);a[0]=cell('生产企业（上市许可持有人）：'+OB_COMPANY,OB_XS.left);obAddRow(a,15.75);merge(ri-1,0,11);
+  a=blank(OB_XS.left);a[0]=cell('地址：'+OB_ADDR,OB_XS.left);a[7]=cell('电话：'+OB_TEL,OB_XS.right);obAddRow(a,15.75);merge(ri-1,0,6);merge(ri-1,7,11);
+  a=blank(OB_XS.left);a[0]=cell('药品属特殊商品：非质量问题概不退换！',OB_XS.left);
+  a[7]=cell('此单为公司出库专用票据　第'+(pi+1)+'页 共'+pn+'页',OB_XS.right);obAddRow(a,15.75);merge(ri-1,0,6);merge(ri-1,7,11);
+  return o;
 }
-function obExcelPagesHTML(r){
-  obSyncProdFields(r.rows||[]);
-  var rows=(r.rows||[]).filter(function(x){return x&&x.name;});
-  var total=obTotalOf(r),pn=Math.max(1,Math.ceil(rows.length/OB_PPAGE)),h='';
+/* 单张出库单 → 一个 worksheet 的 XML（多页连续排布 + 行分页符） */
+function obXlsxSheetXML(rec){
+  obSyncProdFields(rec.rows||[]);
+  var rows=(rec.rows||[]).filter(function(x){return x&&x.name;});
+  var total=obTotalOf(rec),pn=Math.max(1,Math.ceil(rows.length/OB_PPAGE)),all=[],H=[],merges=[],breaks=[];
   for(var p=0;p<pn;p++){
     var sub=0;
     for(var i=p*OB_PPAGE;i<Math.min((p+1)*OB_PPAGE,rows.length);i++)sub+=obAmtOf(rows[i]);
-    h+=obXlsPageHTML(r,rows,p,pn,Math.round(sub*1000)/1000,total,p<pn-1);
+    var pg=obXlsxPage(rec,rows,p,pn,Math.round(sub*1000)/1000,total,p*18);
+    for(var q=0;q<pg.rows.length;q++){all.push(pg.rows[q]);H.push(pg.heights[q]);}
+    for(var m=0;m<pg.merges.length;m++)merges.push(pg.merges[m]);
+    if(p<pn-1)breaks.push((p+1)*18);
   }
-  return h;
+  var xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    +'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
+    +'<dimension ref="A1:L'+(pn*18)+'"/><sheetViews><sheetView workbookViewId="0"/></sheetViews>'
+    +'<sheetFormatPr defaultRowHeight="15"/><cols>';
+  for(var c=0;c<12;c++)xml+='<col min="'+(c+1)+'" max="'+(c+1)+'" width="'+OB_XCW[c]+'" customWidth="1"/>';
+  xml+='</cols><sheetData>';
+  for(var rr=0;rr<all.length;rr++){
+    xml+='<row r="'+(rr+1)+'" ht="'+H[rr]+'" customHeight="1">';
+    for(var cc=0;cc<12;cc++){
+      var ce=all[rr][cc],ref=obColName(cc)+(rr+1);
+      if(ce.n)xml+='<c r="'+ref+'" s="'+ce.s+'"><v>'+ce.v+'</v></c>';
+      else if(ce.v!=='')xml+='<c r="'+ref+'" s="'+ce.s+'" t="inlineStr"><is><t xml:space="preserve">'+obXmlEsc(ce.v)+'</t></is></c>';
+      else xml+='<c r="'+ref+'" s="'+ce.s+'"/>';
+    }
+    xml+='</row>';
+  }
+  xml+='</sheetData><mergeCells count="'+merges.length+'">';
+  for(var k=0;k<merges.length;k++)xml+='<mergeCell ref="'+obColName(merges[k].c1)+(merges[k].r+1)+':'+obColName(merges[k].c2)+(merges[k].r+1)+'"/>';
+  xml+='</mergeCells><printOptions horizontalCentered="1"/>'
+    +'<pageMargins left="0" right="0" top="0" bottom="0" header="0" footer="0"/>'
+    +'<pageSetup orientation="landscape" paperWidth="24cm" paperHeight="14cm" fitToWidth="1" fitToHeight="0"/>';
+  if(breaks.length){
+    xml+='<rowBreaks count="'+breaks.length+'" manualBreakCount="'+breaks.length+'">';
+    for(var b=0;b<breaks.length;b++)xml+='<brk id="'+breaks[b]+'" max="16383" man="1"/>';
+    xml+='</rowBreaks>';
+  }
+  return xml+'</worksheet>';
+}
+/* 组装完整 xlsx 包；sheets = [{name,rec}] */
+function obXlsxFiles(sheets){
+  var files=[],ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+    +'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+    +'<Default Extension="xml" ContentType="application/xml"/>'
+    +'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+    +'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>';
+  var wb='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>';
+  var wr='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+    +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+  for(var i=0;i<sheets.length;i++){
+    var si=i+1;
+    ct+='<Override PartName="/xl/worksheets/sheet'+si+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+    wb+='<sheet name="'+obXmlEsc(sheets[i].name)+'" sheetId="'+si+'" r:id="rId'+si+'"/>';
+    wr+='<Relationship Id="rId'+si+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+si+'.xml"/>';
+    files.push({name:'xl/worksheets/sheet'+si+'.xml',data:obXlsxSheetXML(sheets[i].rec)});
+  }
+  ct+='</Types>';
+  wb+='</sheets></workbook>';
+  wr+='<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+  files.push(
+    {name:'[Content_Types].xml',data:ct},
+    {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {name:'xl/workbook.xml',data:wb},
+    {name:'xl/_rels/workbook.xml.rels',data:wr},
+    {name:'xl/styles.xml',data:obXlsxStyles()}
+  );
+  return files;
+}
+function obDownloadXlsx(files,filename){
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(obZipStore(files));
+  a.download=filename;
+  document.body.appendChild(a);a.click();
+  setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(a.href);},500);
 }
 function obExportExcel(rec){
   var r=rec||null;
   if(!r){if(!obSaveRec(true))return;r=OB;}
   var pair=obPairOf(r);
-  if(!pair){   /* 普通单张：单文件导出 */
-    var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"/>'
-      +'<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>'+esc(r.no||'出库单')+'</x:Name>'
-      +'<x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->'
-      +'<style>'+OB_XLS_STYLE+'</style></head><body>'+obExcelPagesHTML(r)+'</body></html>';
-    obDownloadBlob(html,(r.no||'出库单')+'.xls');
-    return;
-  }
-  /* 带赠品订单的正/负两张 → 一个 Excel 文件，sheet 命名「正数」「负数」，每 sheet 均 24cm×14cm 打印版式 */
-  var pos=r.pair==='neg'?pair:r,neg=r.pair==='neg'?r:pair;
-  obDownloadWorkbook([
-    {name:'正数',style:'<style>'+OB_XLS_STYLE+'</style>',html:obExcelPagesHTML(pos)},
-    {name:'负数',style:'<style>'+OB_XLS_STYLE+'</style>',html:obExcelPagesHTML(neg)}
-  ],(pos.no||'出库单')+'.xls');
-}
-function obDownloadBlob(html,filename){
-  var blob=new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel'});
-  var a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);
-  a.download=filename;
-  document.body.appendChild(a);a.click();
-  setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(a.href);},500);
-}
-/* MHTML 多工作表工作簿：Excel/WPS 原生打开，每个 sheet 一页 HTML（可带各自打印版式） */
-function obDownloadWorkbook(sheets,filename){
-  var HTML_START='<html xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">';
-  var ws='',fl='',parts='';
-  for(var i=0;i<sheets.length;i++){
-    ws+='<x:ExcelWorksheet><x:Name>'+esc(sheets[i].name)+'</x:Name><x:WorksheetSource HRef="sheet'+i+'.htm"/></x:ExcelWorksheet>';
-    fl+='<o:File HRef="sheet'+i+'.htm"/>';
-    parts+='------=_NextPart_dummy\r\nContent-Location: sheet'+i+'.htm\r\nContent-Type: text/html; charset=utf-8\r\n\r\n'
-      +HTML_START+'\r\n<head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">'
-      +'<link id="Main-File" rel="Main-File" href="../WorkBook.htm"><link rel="File-List" href="filelist.xml">'
-      +(sheets[i].style||'')+'</head>\r\n<body>'+sheets[i].html+'</body>\r\n</html>\r\n';
-  }
-  var mime='MIME-Version: 1.0\r\nX-Document-Type: Workbook\r\nContent-Type: multipart/related; boundary="----=_NextPart_dummy"\r\n'
-    +'------=_NextPart_dummy\r\nContent-Location: WorkBook.htm\r\nContent-Type: text/html; charset=utf-8\r\n\r\n'
-    +HTML_START+'\r\n<head><meta name="Excel Workbook Frameset"><meta http-equiv="Content-Type" content="text/html; charset=utf-8">'
-    +'<link rel="File-List" href="filelist.xml">'
-    +'<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets>'+ws+'</x:ExcelWorksheets><x:ActiveSheet>0</x:ActiveSheet></x:ExcelWorkbook></xml><![endif]-->'
-    +'</head>\r\n<frameset><frame src="sheet0.htm" name="frSheet"><noframes><body><p>This page uses frames, but your browser does not support them.</p></body></noframes></frameset>\r\n</html>\r\n'
-    +parts
-    +'------=_NextPart_dummy\r\nContent-Location: filelist.xml\r\nContent-Type: text/xml; charset="utf-8"\r\n\r\n'
-    +'<xml xmlns:o="urn:schemas-microsoft-com:office:office"><o:MainFile HRef="../WorkBook.htm"/>'+fl+'<o:File HRef="filelist.xml"/></xml>\r\n'
-    +'------=_NextPart_dummy--\r\n';
-  var blob=new Blob([mime],{type:'application/vnd.ms-excel'});
-  var a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);
-  a.download=filename;
-  document.body.appendChild(a);a.click();
-  setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(a.href);},500);
+  /* 带赠品订单的正/负两张 → 一个工作簿两个 sheet；普通单单 sheet */
+  var sheets=pair?[{name:'正数',rec:r.pair==='neg'?pair:r},{name:'负数',rec:r.pair==='neg'?r:pair}]
+                 :[{name:String(r.no||'出库单'),rec:r}];
+  obDownloadXlsx(obXlsxFiles(sheets),(sheets[0].rec.no||'出库单')+'.xlsx');
 }
 function obExportExcelById(id){
   for(var i=0;i<(db.outbounds||[]).length;i++)if(db.outbounds[i].id===id){obExportExcel(db.outbounds[i]);return;}
