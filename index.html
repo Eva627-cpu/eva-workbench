@@ -967,7 +967,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261217d',_verChecking=false;
+var APP_VER='20261217e',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2652,8 +2652,9 @@ function obPairOf(r){   /* 同一订单的正/负配对单 */
    这里改为生成真正的 OOXML .xlsx（自写 ZIP store 打包，不依赖外部库）：
    border style="thin" 细边框、列宽只是初始宽度可自由拖拽、无 sheetProtection 完全可编辑，
    版式沿用 24cm×14cm / 每页 18 行 / 12 列 / 合并单元格 / 单价·金额·本页小计三位小数。 */
-var OB_XCW=[13.75,9.38,10.00,5.2,7.0,3.5,5.75,6.75,9.12,7.88,7.88,8.00]; /* 初始列宽（字符），Excel/WPS 中可拖拽调整；剂型列加宽保证内容完整 */
-var OB_XS={plain:1,head:2,num3:3,left:4,right:5,title:6}; /* 单元格样式编号，对应 styles.xml 的 cellXfs */
+/* 初始列宽（字符）：按真实单据各列最长内容测算，保证 10pt 宋体内容不换行；合计约 23.9cm 落在 24cm 纸宽内，Excel/WPS 中仍可拖拽调整 */
+var OB_XCW=[20.5,11.5,12.5,8,8,6,6,7.5,10.5,10,10,10];
+var OB_XS={plain:1,head:2,num3:3,left:4,right:5,title:6,wrap:7}; /* 单元格样式编号，对应 styles.xml 的 cellXfs；wrap 仅用于批准文号（国药准字可换行） */
 /* ---- 最小 ZIP 打包（store 模式，无压缩；文件名均为 ASCII） ---- */
 var OB_CRC=(function(){var t=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}return t;})();
 function obCrc32(u8){var c=0xFFFFFFFF;for(var i=0;i<u8.length;i++)c=OB_CRC[(c^u8[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
@@ -2680,13 +2681,13 @@ function obApproveTxt(v){
   var raw=String(v==null?'':v),m=raw.match(/^(国[\s\S]{0,3}字)/);
   return (m&&m[1].length<raw.length)?m[1]+'\n'+raw.slice(m[1].length):raw;
 }
-/* 样式表：thin 细边框（不加粗）、宋体 10pt / 黑体 18pt、0.000 数字格式、自动换行 */
+/* 样式表：thin 细边框（不加粗）、宋体 10pt / 黑体 18pt、0.000 数字格式；默认不换行，仅批准文号列 wrap=1 */
 function obXlsxStyles(){
   var bd='<left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right>'
         +'<top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/>';
-  function xf(numFmt,font,border,align){
+  function xf(numFmt,font,border,align,wrap){
     return '<xf numFmtId="'+numFmt+'" fontId="'+font+'" fillId="0" borderId="'+border+'" xfId="0"'
-      +' applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'+align+'" vertical="center" wrapText="1"/></xf>';
+      +' applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'+align+'" vertical="center" wrapText="'+(wrap?1:0)+'"/></xf>';
   }
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     +'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -2697,8 +2698,8 @@ function obXlsxStyles(){
     +'<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
     +'<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>'+bd+'</border></borders>'
     +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-    +'<cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-    +xf(0,0,1,'center')+xf(0,1,1,'center')+xf(164,0,1,'center')+xf(0,0,0,'left')+xf(0,0,0,'right')+xf(0,2,0,'center')
+    +'<cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+    +xf(0,0,1,'center')+xf(0,1,1,'center')+xf(164,0,1,'center')+xf(0,0,0,'left')+xf(0,0,0,'right')+xf(0,2,0,'center')+xf(0,0,1,'center',1)
     +'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 }
 /* 单页 18 行 × 12 列的单元格矩阵；base 为该页第一行的绝对行号（0-based）。文本统一在写 XML 时转义 */
@@ -2722,17 +2723,18 @@ function obXlsxPage(r,rows,pi,pn,sub,total,base){
   /* 4 行表头 */
   var heads=['药品通用名称','批准文号','规格','件装量','剂型','单位','数量','单价','金额','批号','生产日期','有效期至'];
   a=[];for(var i2=0;i2<12;i2++)a.push(cell(heads[i2],OB_XS.head));obAddRow(a,21.75);
-  /* 5-13 行明细（9 行）：单价/金额为数值，数字格式 0.000 保留三位小数 */
+  /* 5-13 行明细（9 行）：单价/金额为数值，数字格式 0.000 保留三位小数；仅批准文号列允许换行 */
   for(var i=0;i<OB_PPAGE;i++){
     var row=rows[pi*OB_PPAGE+i];a=blank(OB_XS.plain);
-    if(row&&row.name){
+    var has=!!(row&&row.name);
+    if(has){
       var amt=obAmtOf(row);
       var vals=[row.name,obApproveTxt(row.approveNo),row.spec||'',row.pack||'',row.dosage||'',row.unit||'盒',row.qty||'',
                 (row.price===''||row.price==null)?'':(Number(row.price)||0).toFixed(3),
                 amt?amt.toFixed(3):'',row.batchNo||'',row.prodDate||'',row.expire||''];
-      for(var c2=0;c2<12;c2++){var isn=(c2===7||c2===8)&&vals[c2]!=='';a[c2]=cell(vals[c2],isn?OB_XS.num3:OB_XS.plain,isn);}
+      for(var c2=0;c2<12;c2++){var isn=(c2===7||c2===8)&&vals[c2]!=='';a[c2]=cell(vals[c2],isn?OB_XS.num3:(c2===1?OB_XS.wrap:OB_XS.plain),isn);}
     }
-    obAddRow(a,21.75);
+    obAddRow(a,has?30:21.75);   /* 有内容行高 30，空行保持原 21.75 */
   }
   /* 14 行合计：金额大写+总计 A-I / J 本页小计 / K-L 具体金额 */
   a=blank(OB_XS.plain);
