@@ -146,6 +146,9 @@ tbody tr.grp-last td{border-bottom:0}
 .tbl-scroll thead tr.hgrp-row th{z-index:3}
 .tbl-scroll thead tr.hgrp-row th.stk{z-index:6}
 .tbl-scroll thead tr.hsub-row th{z-index:4}
+/* 两级表头子表头：字段名精简后同步收紧内边距与筛选箭头，列宽按内容收到最小（电脑/手机一致） */
+.tbl-scroll table.has-hgrp thead tr.hsub-row th{padding:5px 5px}
+.tbl-scroll table.has-hgrp thead tr.hsub-row th .flt{width:14px;height:16px;font-size:10px;margin-left:1px}
 /* 金额列：表头/数据/合计统一靠右对齐（所有模块明细列表） */
 th.num-r,td.num-r{text-align:right}
 th.num-r input,td.num-r input{text-align:right}
@@ -153,6 +156,7 @@ th.num-r .flt,td.num-r .flt{margin-left:4px}
 /* 手机端明细表列宽再压缩：padding/字号收紧（冻结列的固定 px 宽度由 inline style 控制，不受影响） */
 @media(max-width:560px){
   .tbl-scroll th,.tbl-scroll td{padding:4px 5px;font-size:12px}
+  .tbl-scroll table.has-hgrp thead tr.hsub-row th{padding:4px 4px}
   /* 手机一屏放不下六列固定区：左侧独立可横滑，不裁切内容、不撑破页面 */
   .split-left{max-width:100vw}
   .split-left .tbl-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -963,7 +967,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261216n',_verChecking=false;
+var APP_VER='20261217a',_verChecking=false;
 function checkVer(){
   if(_verChecking||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -1562,7 +1566,8 @@ function smartTableHTML(mod,cols,rows,actionsFn,redraw,grp,noStick,noSeq){
     if(hasStk&&colStk(i))attr=' class="stk'+mc+'"'+stkStyle(i);
     else if(i===firstStk&&!hasStk)attr=' class="stk stk-1'+mc+'"';
     else if(mc)attr=' class="num-r"';
-    return '<th data-col="'+(i+seqOff)+'"'+(rs?' rowspan="2"':'')+attr+'>'+cols[i].label+' <span class="flt'+on+'" onclick="openColFilter(\''+mod+'\',\''+cols[i].key+'\',this)" title="筛选">▾</span></th>';
+    /* hgroup 子表头为紧凑列：标记给 stkLayout 用更小的宽度余量 */
+    return '<th data-col="'+(i+seqOff)+'"'+(rs?' rowspan="2"':'')+(cols[i].hgroup?' data-tight="1"':'')+attr+'>'+cols[i].label+' <span class="flt'+on+'" onclick="openColFilter(\''+mod+'\',\''+cols[i].key+'\',this)" title="筛选">▾</span></th>';
   }
   var head='';
   if(hasHG){
@@ -1675,8 +1680,9 @@ function stkLayout(){
           var sw=qc.scrollWidth;
           if(sw>px)px=sw;
         }
-        px=Math.ceil(px)+14;
-        if(px<40)px=40;
+        var tight=allTh[w].getAttribute('data-tight')==='1';
+        px=Math.ceil(px)+(tight?10:14);
+        if(px<(tight?36:40))px=tight?36:40;
       }
       widths.push(px);total+=px;
     }
@@ -9182,22 +9188,22 @@ function prodColsS(tab){
   ];
   if(tab==='OEM')return cols.filter(function(c){return c.key!=='netPrice';});
   /* 自销合并页：基本信息 → 2026年价格 5 列 → 事业部价格 7 列 → 产品资料；
-     两套价格里重名的底价/供货价/开票单价加前缀区分，其余沿用原有业务标签 */
+     子表头只显示字段名本身（不带单位/前缀说明），分组名承担分类说明，列宽按内容收到最小 */
   var keep={cat:1,name:1,spec:1,approveNo:1,brand:1};
   var head=cols.filter(function(c){return keep[c.key];});
   var y2026=[
     {key:'basePrice',label:'底价',hgroup:'2026年价格',money:true,fmt:function(r){return prodPrice(r,'basePrice');}},
     {key:'supplyPrice',label:'供货价',hgroup:'2026年价格',money:true,fmt:function(r){return prodPrice(r,'supplyPrice');}},
-    {key:'invoicePrice',label:'开票单价',hgroup:'2026年价格',money:true,fmt:function(r){return prodPrice(r,'invoicePrice');}},
-    {key:'rebatePerBox',label:'返利（元/盒）',hgroup:'2026年价格',money:true,fmt:function(r){return prodPrice(r,'rebatePerBox');}},
-    {key:'agentRebate',label:'代理商返点（%）',hgroup:'2026年价格',money:true,fmt:function(r){return prodPctCell(r,'agentRebate');}}
+    {key:'invoicePrice',label:'开票价',hgroup:'2026年价格',money:true,fmt:function(r){return prodPrice(r,'invoicePrice');}},
+    {key:'rebatePerBox',label:'返利',hgroup:'2026年价格',money:true,fmt:function(r){return prodPrice(r,'rebatePerBox');}},
+    {key:'agentRebate',label:'返点',hgroup:'2026年价格',money:true,fmt:function(r){return prodPctCell(r,'agentRebate');}}
   ];
   var sybCols=[
     {key:'sybSupplyPrice',label:'供货价',hgroup:'事业部价格',money:true,fmt:function(r){return prodPrice(r,'sybSupplyPrice');}},
-    {key:'sybInvoiceRebate',label:'商业返点·开票票折',hgroup:'事业部价格',money:true,fmt:function(r){return prodSybCell(r,'sybInvoiceRebate');}},
-    {key:'sybNetRebate',label:'商业返点·挂网达标返利',hgroup:'事业部价格',money:true,fmt:function(r){return prodSybCell(r,'sybNetRebate');}},
-    {key:'sybBaseCommission',label:'代理商返点·底价提成',hgroup:'事业部价格',money:true,fmt:function(r){return prodSybCell(r,'sybBaseCommission');}},
-    {key:'sybNetBonus',label:'代理商返点·挂网达标奖励',hgroup:'事业部价格',money:true,fmt:function(r){return prodSybCell(r,'sybNetBonus');}},
+    {key:'sybInvoiceRebate',label:'开票票折',hgroup:'事业部价格',money:true,fmt:function(r){return prodSybCell(r,'sybInvoiceRebate');}},
+    {key:'sybNetRebate',label:'挂网达标返利',hgroup:'事业部价格',money:true,fmt:function(r){return prodSybCell(r,'sybNetRebate');}},
+    {key:'sybBaseCommission',label:'底价提成',hgroup:'事业部价格',money:true,fmt:function(r){return prodSybCell(r,'sybBaseCommission');}},
+    {key:'sybNetBonus',label:'挂网达标奖励',hgroup:'事业部价格',money:true,fmt:function(r){return prodSybCell(r,'sybNetBonus');}},
     {key:'sybPromo',label:'促销',hgroup:'事业部价格',money:true,fmt:function(r){return prodPrice(r,'sybPromo');}},
     {key:'sybBasePrice',label:'底价',hgroup:'事业部价格',money:true,fmt:function(r){return prodPrice(r,'sybBasePrice');}}
   ];
