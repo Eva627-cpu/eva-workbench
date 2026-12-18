@@ -992,7 +992,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261218b',_verChecking=false;
+var APP_VER='20261218c',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2804,10 +2804,10 @@ function obXlsxSheetXML(rec,pi,pn){
   xml+='</sheetData><mergeCells count="'+merges.length+'">';
   for(var k=0;k<merges.length;k++)xml+='<mergeCell ref="'+obColName(merges[k].c1)+(merges[k].r+1)+':'+obColName(merges[k].c2)+(merges[k].r+1)+'"/>';
   /* 打印标准：A4 纵向、忽略打印机默认纸张；页边距 OOXML 单位为英寸（按用户给的厘米换算：
-     上0.71cm/下2.49cm/左1cm/右1cm → 0.27953/0.98031/0.3937/0.3937）；1 页宽×1 页高自动缩放、
+     上0.71cm/下2.49cm/左0.5cm/右0.5cm → 0.27953/0.98031/0.19685/0.19685）；1 页宽×1 页高自动缩放、
      水平居中不变；配合 fitToPage=1，Excel/WPS 打开即按此打印 */
   xml+='</mergeCells><printOptions horizontalCentered="1"/>'
-    +'<pageMargins left="0.3937" right="0.3937" top="0.27953" bottom="0.98031" header="0" footer="0"/>'
+    +'<pageMargins left="0.19685" right="0.19685" top="0.27953" bottom="0.98031" header="0" footer="0"/>'
     +'<pageSetup paperSize="9" orientation="portrait" usePrinterDefaults="0" fitToWidth="1" fitToHeight="1"/>';
   return xml+'</worksheet>';
 }
