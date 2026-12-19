@@ -992,7 +992,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261218c',_verChecking=false;
+var APP_VER='20261218d',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -5125,7 +5125,7 @@ function orderYearHTML(y){
 /* ================= 销售订单表单：客户分类→代理商→客户名称联动 + 多产品明细 ================= */
 var OF={};
 function pySortArr(arr){return arr.slice().sort(pyCmp);}
-function orderNewItem(){return {pid:'',prodCat:'',batchNo:'',qty:'',basePrice:'',supplyPrice:'',invoicePrice:'',amount:'',amountManual:false,tax:'',taxManual:false,refund:'',refundManual:false,rebateOn:false,rebatePer:'',rebate:'',gift:false};}
+function orderNewItem(){return {std:PRICE_STDS[0],pid:'',prodCat:'',batchNo:'',qty:'',basePrice:'',supplyPrice:'',invoicePrice:'',amount:'',amountManual:false,tax:'',taxManual:false,refund:'',refundManual:false,rebateOn:false,rebatePer:'',rebate:'',gift:false};}
 function openOrderForm(id){
   var r=id?db.orders.filter(function(x){return x.id===id;})[0]:null;
   var rows=r?ordLines(r.no):[]; /* 同订单号的多行产品 */
@@ -5137,7 +5137,7 @@ function openOrderForm(id){
       polId:r?(r.polId||''):'',polText:r?(r.polText||''):'',items:[]};
   rows.forEach(function(o){
     var p=findProd(o.pid)||{};
-    OF.items.push({pid:o.pid||'',prodCat:prodCatValid(p.cat)?p.cat:'',batchNo:o.batchNo||'',
+    OF.items.push({std:prodStdOf(o),pid:o.pid||'',prodCat:prodCatValid(p.cat)?p.cat:'',batchNo:o.batchNo||'',
       qty:(Number(o.qtyBoxes)||0)*prodPerBox(p)+(Number(o.qtyUnits)||0),
       basePrice:Number(o.basePrice)||'',supplyPrice:Number(o.supplyPrice)||'',
       invoicePrice:Number(o.invoicePrice)||(Number(p.invoicePrice)||''),
@@ -5213,7 +5213,7 @@ function saveOrderForm(){
   items.forEach(function(it){
     var p=findProd(it.pid);
     db.orders.push({id:uid(),no:no,cat:cat,agentId:cust?cust.id:'',agentName:agent||custName,custName:custName,
-      shipDate:shipDate,pid:it.pid,prodLabel:prodLabel(p),batchNo:it.batchNo||'',qtyBoxes:0,qtyUnits:Number(it.qty)||0,
+      shipDate:shipDate,std:prodStdOf(it),pid:it.pid,prodLabel:prodLabel(p),batchNo:it.batchNo||'',qtyBoxes:0,qtyUnits:Number(it.qty)||0,
       basePrice:Number(it.basePrice)||0,supplyPrice:Number(it.supplyPrice)||0,invoicePrice:Number(it.invoicePrice)||0,
       amount:Number(it.amount)||0,rebate:Number(it.rebate)||0,rebateOn:!!it.rebateOn,rebatePer:Number(it.rebatePer)||0,
       tax:Number(it.tax)||0,refund:Number(it.refund)||0,gift:it.gift?1:0,payMethod:payMethod,note:note,
@@ -5362,11 +5362,13 @@ function orderItemHTML(i){
   var opts=orderProdOptsHTML(it,src);
   var cats=[['','全部']].concat(PROD_CATS.map(function(c){return [c,c];}));
   var dis=it.gift?' disabled':'';
+  var stdH='<select data-f="std" onchange="orderItemStdSel('+i+',this)"'+dis+'>'+prodStdOptsHTML(prodStdOf(it))+'</select>';
   var catH='<select onchange="orderItemCatSel('+i+',this)"'+dis+'>';
   for(var c=0;c<cats.length;c++)catH+='<option value="'+esc(cats[c][0])+'"'+(it.prodCat===cats[c][0]?' selected':'')+'>'+esc(cats[c][1])+'</option>';
   catH+='</select>';
   var h='<div class="pay-item'+(it.gift?' gift':'')+'" data-i="'+i+'"><div class="fgrid">'
     +'<div class="fitem"><label>产品分类'+(it.gift?' <span class="tag c3">赠品</span>':'')+'</label>'+catH+'</div>'
+    +'<div class="fitem"><label>价格标准</label>'+stdH+'</div>'
     +'<div class="fitem"><label>产品 <b>*</b></label><select data-f="prod" onchange="orderItemSel('+i+',this)"'+dis+'>'+opts+'</select></div>'
     +'<span data-f="batchCell">'+orderBatchCellHTML(i,it)+'</span>'
     +'<div class="fitem"><label>数量（盒）<b>*</b></label><input type="number" step="any" data-f="qty" value="'+esc(it.qty||'')+'" oninput="orderItemCalc('+i+')"><div class="hint" data-f="stockHint"></div></div>'
@@ -5420,13 +5422,24 @@ function orderBatchOpts(pid,keep){
   return h;
 }
 function orderItemBatchSel(i,sel){var it=OF.items[i];if(!it)return;it.batchNo=sel?sel.value:'';}
+/* 价格标准切换：按所选档位重新带出产品价格（项目部档开票价留空手填） */
+function orderItemStdSel(i,sel){
+  var it=OF.items[i];if(!it)return;
+  it.std=prodStdOf({std:sel?sel.value:''});
+  if(!it.pid)return;
+  var v=prodStdPrices(findProd(it.pid),it.std);
+  it.basePrice=v.basePrice;it.supplyPrice=v.supplyPrice;it.invoicePrice=v.invoicePrice;
+  itSet(i,'basePrice',it.basePrice||'');itSet(i,'supplyPrice',it.supplyPrice||'');itSet(i,'invoicePrice',it.invoicePrice||'');
+  orderItemCalc(i);
+}
 function orderItemSel(i,sel){
   var it=OF.items[i];if(!it)return;
   it.pid=sel.value;
   it.batchNo='';
   var p=findProd(sel.value);
   if(p){
-    it.basePrice=p.basePrice||'';it.supplyPrice=p.supplyPrice||'';it.invoicePrice=p.invoicePrice||'';
+    var v=prodStdPrices(p,prodStdOf(it));
+    it.basePrice=v.basePrice;it.supplyPrice=v.supplyPrice;it.invoicePrice=v.invoicePrice;
     itSet(i,'basePrice',it.basePrice||'');itSet(i,'supplyPrice',it.supplyPrice||'');itSet(i,'invoicePrice',it.invoicePrice||'');
   }
   var bCell=document.querySelector('.pay-item[data-i="'+i+'"] [data-f="batchCell"]');
@@ -6653,6 +6666,7 @@ function openPayForm(id,preOrderNo){
     for(var qi=0;qi<PF.items.length;qi++){
       var qit=PF.items[qi];
       if(!qit.cat&&qit.pid){var qp=findProd(qit.pid);qit.cat=(qp&&prodCatValid(qp.cat))?qp.cat:'';}
+      qit.std=prodStdOf(qit);
       if(qit.gift&&!(Number(qit.subtotal)>0)){qit.basePrice=0;qit.supplyPrice=0;qit.invoicePrice=0;}
     }
   }
@@ -7157,6 +7171,8 @@ function payItemHTML(i){
   var src=payProdsFor(it);
   var opts=payProdOptsHTML(it,src);
   var cats=PROD_CATS;
+  var stdDis=(it.gift||it.cat==='OEM')?' disabled':'';
+  var stdH='<select data-f="std" onchange="payItemStdSel('+i+',this)"'+stdDis+'>'+prodStdOptsHTML(it.cat==='OEM'?PRICE_STDS[0]:prodStdOf(it))+'</select>';
   var catH='<select data-f="cat" onchange="payItemCatSel('+i+',this)"><option value="">请选择</option>';
   for(var c=0;c<cats.length;c++)catH+='<option value="'+esc(cats[c])+'"'+(it.cat===cats[c]?' selected':'')+'>'+esc(cats[c])+'</option>';
   catH+='</select>';
@@ -7189,6 +7205,7 @@ function payItemHTML(i){
   }
   return '<div class="pay-item" data-i="'+i+'"><div class="fgrid">'
     +'<div class="fitem"><label>产品分类</label>'+catH+'</div>'
+    +'<div class="fitem"><label>价格标准</label>'+stdH+'</div>'
     +'<div class="fitem"><label>产品名称'+(it.gift?' <span class="tag ok">赠品</span>':'')+'</label><select data-f="prod" onchange="payItemSel('+i+',this)"'+(it.gift?' disabled':'')+'>'+opts+'</select></div>'
     +'<div class="fitem"><label>规格</label><input data-f="spec" value="'+esc(it.spec||'')+'" readonly></div>'
     +'<div class="fitem"><label>数量（盒）</label><input type="number" step="any" data-f="qty" value="'+esc(it.qty||'')+'" oninput="payItemCalc('+i+')"></div>'
@@ -7206,6 +7223,17 @@ function payItemHTML(i){
     +(it.polText&&!it.gift?'<div class="hint" style="grid-column:1/-1">政策价：'+esc(it.polText)+'（价格按产品政策自动带出，可手动修改）</div>':'')
     +'</div></div>';
 }
+/* 价格标准切换：按所选档位重新带出产品价格（项目部档开票价留空手填），政策价仍可覆盖 */
+function payItemStdSel(i,sel){
+  var it=PF.items[i];if(!it)return;
+  it.std=prodStdOf({std:sel?sel.value:''});
+  it.subManual=false;   /* 换价格档位：撤销小计手改标记，按新档价格重算 */
+  if(!it.pid)return;
+  var v=prodStdPrices(findProd(it.pid),it.std);
+  it.basePrice=v.basePrice;it.supplyPrice=v.supplyPrice;it.invoicePrice=v.invoicePrice;
+  itSet(i,'basePrice',it.basePrice||'');itSet(i,'supplyPrice',it.supplyPrice||'');itSet(i,'invoicePrice',it.invoicePrice||'');
+  payPolApply(i);payItemCalc(i);
+}
 function payItemSel(i,sel){
   var it=PF.items[i];if(!it)return;
   var oldPid=it.pid;
@@ -7215,7 +7243,8 @@ function payItemSel(i,sel){
   var p=findProd(sel.value);
   if(p){
     if(!it.cat&&prodCatValid(p.cat))it.cat=p.cat;
-    it.name=p.name;it.spec=p.spec||'';it.basePrice=p.basePrice;it.supplyPrice=p.supplyPrice;it.invoicePrice=p.invoicePrice||'';
+    var v=prodStdPrices(p,prodStdOf(it));
+    it.name=p.name;it.spec=p.spec||'';it.basePrice=v.basePrice;it.supplyPrice=v.supplyPrice;it.invoicePrice=v.invoicePrice;
     itSet(i,'spec',it.spec);itSet(i,'basePrice',it.basePrice||'');itSet(i,'supplyPrice',it.supplyPrice||'');itSet(i,'invoicePrice',it.invoicePrice||'');
   }
   payPolApply(i);   /* 有匹配政策时价格按政策带出 */
@@ -7371,7 +7400,7 @@ function payGiftApply(i){
   var gq=payGiftQty(it),gi=payGiftIdx(it.pid);
   if(gq<=0){if(gi>=0)payGiftDrop(it.pid);payPreTotals();return;}
   if(gi>=0){var gt=PF.items[gi];if(Number(gt.qty)!==gq){gt.qty=gq;itSet(gi,'qty',gq);}payPreTotals();return;}
-  PF.items.splice(i+1,0,{cat:it.cat,pid:it.pid,name:it.name,spec:it.spec,qty:gq,basePrice:0,supplyPrice:0,
+  PF.items.splice(i+1,0,{std:prodStdOf(it),cat:it.cat,pid:it.pid,name:it.name,spec:it.spec,qty:gq,basePrice:0,supplyPrice:0,
     invoicePrice:0,subtotal:0,refund:0,rebateOn:false,rebatePer:'',rebate:0,gift:true});
   payRenderItems();payPreTotals();
 }
@@ -7440,7 +7469,7 @@ function payGiftCheck(i){
   var p=findProd(it.pid)||{};
   if(!confirm('「'+(p.name||'')+'」符合赠货政策：买 '+b+' 赠 '+g+'，赠品 '+gq+' 件，金额 0 元（可手动修改）。\n自动添加赠品？')){PF.giftDeclined[it.pid]=gq;return;}
   PF.giftAsked[it.pid]=gq;
-  PF.items.splice(i+1,0,{cat:it.cat,pid:it.pid,name:it.name,spec:it.spec,qty:gq,basePrice:0,supplyPrice:0,
+  PF.items.splice(i+1,0,{std:prodStdOf(it),cat:it.cat,pid:it.pid,name:it.name,spec:it.spec,qty:gq,basePrice:0,supplyPrice:0,
     invoicePrice:0,subtotal:0,refund:0,rebateOn:false,rebatePer:'',rebate:0,gift:true});
   payRenderItems();
 }
@@ -7458,7 +7487,7 @@ function payPolRefreshAll(){
 }
 function payAddItem(){
   /* 新增产品明细默认带出「按底价合计金额的%提 5%」（可手改或切换方式） */
-  PF.items.push({cat:'',pid:'',name:'',spec:'',qty:'',basePrice:'',supplyPrice:'',invoicePrice:'',subtotal:'',refund:'',rebateOn:false,rebatePer:'',rebate:'',tipMode:'pct',tipVal:5,tipAmt:0});
+  PF.items.push({std:PRICE_STDS[0],cat:'',pid:'',name:'',spec:'',qty:'',basePrice:'',supplyPrice:'',invoicePrice:'',subtotal:'',refund:'',rebateOn:false,rebatePer:'',rebate:'',tipMode:'pct',tipVal:5,tipAmt:0});
   payRenderItems();
 }
 function payPreTotals(){
@@ -7556,7 +7585,7 @@ function savePayForm(id){
     rec.shipNo='';rec.items=[];rec.rebate=0;
     for(var i=0;i<PF.items.length;i++){
       var it=PF.items[i];if(!it.pid&&!((PF.type==='oempay'||PF.type==='oemtail')&&it.prodoNo))continue;
-      rec.items.push({cat:it.cat||'',pid:it.pid||'',name:it.name,spec:it.spec,qty:Number(it.qty)||0,basePrice:Number(it.basePrice)||0,
+      rec.items.push({std:prodStdOf(it),cat:it.cat||'',pid:it.pid||'',name:it.name,spec:it.spec,qty:Number(it.qty)||0,basePrice:Number(it.basePrice)||0,
         supplyPrice:Number(it.supplyPrice)||0,invoicePrice:Number(it.invoicePrice)||0,subtotal:Number(it.subtotal)||0,subManual:!!it.subManual,
         refund:Number(it.refund)||0,rebateOn:!!it.rebateOn,rebatePer:Number(it.rebatePer)||0,rebate:Number(it.rebate)||0,
         gift:!!it.gift,polId:it.polId||'',polText:it.polText||'',
@@ -9319,6 +9348,23 @@ function prodPctCell(r,key){
   var v=prodPctVal(r,key);
   return v!==''?String(v)+'%':'—';
 }
+/* ===== 价格标准联动：销售订单 / 回款明细按「2026年价格 / 项目部价格」带出对应档价格 =====
+   项目部档无开票单价字段，只带出底价（自动公式）与供货价，开票价留空手填；OEM 无项目部价格 */
+var PRICE_STDS=['2026年价格','项目部价格'];
+function prodStdOf(o){return PRICE_STDS.indexOf(o&&o.std)>=0?o.std:PRICE_STDS[0];}
+function prodStdPrices(p,std){
+  if(!p)return {basePrice:'',supplyPrice:'',invoicePrice:''};
+  if(std==='项目部价格'&&p.cat!=='OEM'){
+    var s=prodSybN(p,'sybSupplyPrice'),b=prodSybBasePrice(p);
+    return {basePrice:b>0?b:'',supplyPrice:s>0?s:'',invoicePrice:''};
+  }
+  return {basePrice:Number(p.basePrice)||'',supplyPrice:Number(p.supplyPrice)||'',invoicePrice:Number(p.invoicePrice)||''};
+}
+function prodStdOptsHTML(std){
+  var h='';
+  for(var i=0;i<PRICE_STDS.length;i++)h+='<option value="'+PRICE_STDS[i]+'"'+(std===PRICE_STDS[i]?' selected':'')+'>'+PRICE_STDS[i]+'</option>';
+  return h;
+}
 /* ===== 项目部价格标准：返点/返利金额计算（列表与导出同源；百分比字段为百分数，供货价/促销为元/盒） =====
    给商业公司：开票票折、挂网达标返利、促销；给代理商：底价提成、挂网达标奖励
    开票票折金额     = 项目部供货价 × (1 − 开票票折%)
@@ -10754,7 +10800,7 @@ function vFillPay(d){
   PF.amountManual=false;
   PF.items=[];
   if(PF.type==='prepay'&&d.prod){
-    PF.items.push({cat:'',pid:'',name:'',spec:'',qty:'',basePrice:'',supplyPrice:'',invoicePrice:'',subtotal:'',refund:'',rebateOn:false,rebatePer:'',rebate:'',tipMode:'pct',tipVal:5,tipAmt:0});
+    PF.items.push({std:PRICE_STDS[0],cat:'',pid:'',name:'',spec:'',qty:'',basePrice:'',supplyPrice:'',invoicePrice:'',subtotal:'',refund:'',rebateOn:false,rebatePer:'',rebate:'',tipMode:'pct',tipVal:5,tipAmt:0});
   }
   renderPayForm();
   if(PF.type==='prepay'&&d.prod){
