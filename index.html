@@ -307,8 +307,8 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .dash-g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}   /* 默认 stretch：左右两卡等高 */
 .dash-g2>.card{margin-bottom:16px;display:flex;flex-direction:column}
 .dash-g2>.card .card-bd{flex:1}
-/* OEM产品明细 + 月度回款并排：左侧内容多给宽些，两卡各自高度不强制等高 */
-.dash-g2-mid{align-items:start;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+/* OEM产品明细 + 月度回款并排：左侧内容多给宽些；默认 stretch 让两卡上下边缘对齐、高度一致 */
+.dash-g2-mid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
 /* 卡片标题图标章 */
 .hd-ic{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.8);border:1px solid var(--accent-g1);display:inline-flex;align-items:center;justify-content:center;font-size:13.5px;margin-right:2px;vertical-align:middle}
 /* 时间轴（当日日程窗内沿用） */
@@ -996,7 +996,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261221b',_verChecking=false;
+var APP_VER='20261221c',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
