@@ -992,7 +992,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261218d',_verChecking=false;
+var APP_VER='20261221a',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -3731,10 +3731,14 @@ function pwBodyHTML(){
             ['pw-c2','产品规格',wOf('c2',mob?68:76,mob?100:124)],
             ['pw-c3','挂网价',wOf('c3',mob?64:66,96),'要求的挂网价格，在此直接填写（随云端同步）；每天在日期格手填当天最低价']];
   if(!narrow)stat.push(['pw-c4','底价',wOf('c4',44,80)]);
-  /* 手机端隐藏库存/订单件数/年销量三列：优先保证「产品名+规格+挂网价+今天」首屏可见，不被辅助列挤到屏幕外 */
+  /* 库存 / 订单件数：桌面在日期列之前（原顺序不动）；手机端补到日期列之后（表格内横滑可见），
+     首屏「产品名+规格+挂网价+今天」四列保持不变，页面不出横向滚动条；年销量手机端仍隐藏 */
+  var tail=[];
   if(!mob)stat.push(['pw-c5','库存',wOf('c5',66,112)],
                     ['pw-c6','订单件数',wOf('c6',60,96)],
                     ['pw-c7','年销量(件)',wOf('c7',72,110)]);
+  else tail.push(['pw-c5','库存',wOf('c5',66,112)],
+                 ['pw-c6','订单件数',wOf('c6',60,96)]);
   /* 手机端把「今天」列提到第一位（紧跟挂网价），其余日期按周一~周日顺序，首屏不用滑就能填 */
   var dayIdx=[],di;
   if(mob){
@@ -3757,10 +3761,12 @@ function pwBodyHTML(){
   var dayW=mob?74:80,dw=[];
   for(d=0;d<7;d++)dw.push(days[d].date===td?todayW:dayW);
   for(d=0;d<7;d++)tw+=dw[dayIdx[d]];
+  for(i=0;i<tail.length;i++)tw+=tail[i][2];
   h+='<div class="tbl-wrap"><div class="tbl-scroll" id="pwScroll">'
     +'<table class="pw-tbl" style="width:'+tw+'px;min-width:100%"><colgroup>';
   for(i=0;i<stat.length;i++)h+='<col style="width:'+stat[i][2]+'px">';
-  for(d=0;d<7;d++)h+='<col style="width:'+dw[dayIdx[d]]+'px">';
+  for(d=0;d<7;d++)h+='<col data-day="1" style="width:'+dw[dayIdx[d]]+'px">';
+  for(i=0;i<tail.length;i++)h+='<col style="width:'+tail[i][2]+'px">';
   h+='</colgroup><thead><tr>';
   for(i=0;i<stat.length;i++)h+='<th class="'+stat[i][0]+'"'+(stat[i][3]?' title="'+stat[i][3]+'"':'')+'>'+stat[i][1]+'</th>';
   for(i=0;i<7;i++){
@@ -3768,6 +3774,7 @@ function pwBodyHTML(){
     h+='<th class="pw-day'+(dd.date===td?' pw-today':'')+'">'
       +(dd.date===td?'<i class="pw-tnow">今天</i>':'')+WN[dayIdx[i]]+'<small>'+p2(dd.m)+'-'+p2(dd.d)+'</small></th>';
   }
+  for(i=0;i<tail.length;i++)h+='<th class="'+tail[i][0]+'">'+tail[i][1]+'</th>';
   h+='</tr></thead><tbody>';
   for(var r=0;r<rows.length;r++){
     var o=rows[r],net=(o.net!==''&&o.net!==null&&o.net!==undefined)?Number(o.net):NaN;
@@ -3804,6 +3811,11 @@ function pwBodyHTML(){
           +' onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();this.blur();}">'+esc(v)+'</textarea></td>';
       }
     }
+    for(i=0;i<tail.length;i++){
+      var tc=tail[i][0],tt='';
+      if(tc==='pw-c6')tt=' title="'+o.orders+' 笔产品订单，合计 '+fmtN(o.qty)+' 件"';
+      h+='<td class="'+tc+'"'+tt+'>'+cm[tc]+'</td>';
+    }
     h+='</tr>';
   }
   h+='</tbody></table></div></div>'
@@ -3828,8 +3840,10 @@ function pwFill(){
   for(i=0;i<cols.length;i++)tw+=parseFloat(cols[i].style.width)||0;
   var extra=box.clientWidth-tw;
   if(extra<8)return;
+  var dcol=tbl.querySelectorAll('colgroup col[data-day]');
+  if(dcol.length!==7)return;
   var add=Math.floor(extra/7);
-  for(i=cols.length-7;i<cols.length;i++)cols[i].style.width=((parseFloat(cols[i].style.width)||0)+add)+'px';
+  for(i=0;i<7;i++)dcol[i].style.width=((parseFloat(dcol[i].style.width)||0)+add)+'px';
   tbl.style.width=(tw+add*7)+'px';
 }
 function pwFitAll(){
