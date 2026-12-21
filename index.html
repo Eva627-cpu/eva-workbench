@@ -307,6 +307,8 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .dash-g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}   /* 默认 stretch：左右两卡等高 */
 .dash-g2>.card{margin-bottom:16px;display:flex;flex-direction:column}
 .dash-g2>.card .card-bd{flex:1}
+/* OEM产品明细 + 月度回款并排：左侧内容多给宽些，两卡各自高度不强制等高 */
+.dash-g2-mid{align-items:start;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
 /* 卡片标题图标章 */
 .hd-ic{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.8);border:1px solid var(--accent-g1);display:inline-flex;align-items:center;justify-content:center;font-size:13.5px;margin-right:2px;vertical-align:middle}
 /* 时间轴（当日日程窗内沿用） */
@@ -374,6 +376,8 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
   .dash-g2{grid-template-columns:minmax(0,1fr)}
   .wsch{grid-template-columns:minmax(0,1fr)}
 }
+/* 窄屏（含小桌面）OEM 与月度回款回到上下两行，避免表格被挤到大幅横滑 */
+@media(max-width:1200px){.dash-g2-mid{grid-template-columns:minmax(0,1fr)}}
 /* OEM产品明细（首页卡片）：代理商名 + 可点击的年销量 */
 .pov-agent{display:block;font-size:11px;color:var(--sub)}
 .pov-sold{color:var(--accent-d);font-weight:700;cursor:pointer}
@@ -992,7 +996,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261221a',_verChecking=false;
+var APP_VER='20261221b',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -3497,7 +3501,7 @@ function prodOverviewHTML(){
   });
   var opt=yc.years.map(function(yy){return '<option'+(yy===y?' selected':'')+'>'+yy+'</option>';}).join('');
   var h='<div class="dyn-tool"><label>年份</label><select onchange="prodYearSel(this)">'+opt+'</select><span class="sub2">'+y+' 年合计 <b>'+fmtN(grand)+'</b> 件</span></div>';
-  h+='<div class="tbl-wrap"><div class="tbl-scroll"><table class="pov-tbl"><thead><tr><th style="width:38px">序号</th><th>产品名称</th><th>产品规格</th><th style="width:70px" class="num-r">供货价</th><th style="width:80px">年销量(件)</th><th style="width:72px">订单件数</th><th style="width:92px">库存</th></tr></thead><tbody>';
+  h+='<div class="tbl-wrap"><div class="tbl-scroll"><table class="pov-tbl"><thead><tr><th style="width:34px">序号</th><th>产品名称</th><th>产品规格</th><th style="width:66px" class="num-r">供货价</th><th style="width:78px">年销量(件)</th><th style="width:68px">订单件数</th><th style="width:86px">库存</th></tr></thead><tbody>';
   for(var r=0;r<list.length;r++){
     var o2=list[r];
     var sold=(o2.ysold>0&&o2.widx>=0)
@@ -4287,11 +4291,13 @@ function renderDash(c){
       +'</div></div><div class="card-bd" id="pwBody">'+pwBodyHTML()+'</div></div>';
     setTimeout(pwScrollToday,60);
 
+    /* OEM产品明细 + 月度回款 并排一行（窄屏自动回到上下两行） */
+    h+='<div class="dash-g2 dash-g2-mid">';
     /* OEM产品明细（薄荷绿卡片：OEM 产品 + 年销量/订单件数/库存，点销量看年度明细） */
     h+='<div class="card c-prod"><div class="card-hd"><h3><span class="hd-ic">💊</span>OEM产品明细</h3></div><div class="card-bd">'+prodOverviewHTML()+'</div></div>';
-
     /* 月度回款（本周日程已上移与待办事项并排） */
     h+='<div class="card c-pay"><div class="card-hd"><h3><span class="hd-ic">💹</span>月度回款</h3></div><div class="card-bd">'+yearPayTrend()+'</div></div>';
+    h+='</div>';
 
     /* 政策提醒（有内容才显示，通栏）；合同到期预警改在左侧导览「资料库」徽标提示数字 */
     var paHTML=policyAlertHTML();
