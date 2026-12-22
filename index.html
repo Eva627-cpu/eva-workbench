@@ -949,7 +949,8 @@ function pullCloud(){
         /* 云端与本地最后一次推送时间戳一致 → 两端数据完全相同：跳过备份/合并/自愈/自动匹配/重绘/回传，
            避免每 20s 周期无谓的全表扫描与整库 localStorage 读写造成周期性卡顿 */
         if(ct===lt&&lt>0&&!_dirty&&!_uploading&&!_HEALED){
-          cloudStatus('已连接云端 · '+new Date().toLocaleTimeString('zh-CN',{hour12:false}));
+          if(obHealAndPush())cloudStatus('已同步出库单 · '+new Date().toLocaleTimeString('zh-CN',{hour12:false}));
+          else cloudStatus('已连接云端 · '+new Date().toLocaleTimeString('zh-CN',{hour12:false}));
           return;
         }
         backupLocal(); // 合并前备份本地数据（救援保险）
@@ -958,6 +959,7 @@ function pullCloud(){
         if(healSerialDates())changed=true;   /* 自愈后必须回传云端，避免其他设备又拿到序列号 */
         if(_HEALED){changed=true;_HEALED=0;}
         if(autoMatchPays(true).n)changed=true;   /* 完全能确定的回款↔订单自动联动，没把握的不动 */
+        _obHealed=1;if(obAutoHeal())changed=true;   /* 自动出库单跟上销售订单的修改（含历史被打上人工标记的单） */
         var newT=Math.max(lt,ct);
         if(newT>lt){db._t=newT;changed=true;}
         if(changed){
@@ -996,7 +998,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261222a',_verChecking=false;
+var APP_VER='20261222b',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2615,6 +2617,7 @@ function obDoPrint(){
 function obRowFromOrder(o){
   var p=findProd(o.pid);
   var r=obRowBlank();
+  r.auto=1;   /* 订单自动生成的明细行标记：订单再改时据此识别可联动/可移除的行，手工新增行无此标记 */
   r.pid=o.pid||'';
   r.name=p?p.name:(o.prodLabel||'');
   r.approveNo=p?(p.approveNo||''):'';
@@ -2627,6 +2630,68 @@ function obRowFromOrder(o){
   r.batchNo=o.batchNo||'';
   obFillRowDates(r,true);   /* 库存批次有生产日期或有效期任一即可双向带出 */
   return r;
+}
+/* ---- 人工编辑过的自动单：按销售订单增量同步，只动订单能确定的行，手工新增行/手工金额一律保留 ---- */
+function obRowKey(r){return String(r.pid||'')+'|'+String(r.batchNo||'');}
+function obSyncAutoRows(rec,rows,negMode){
+  var __b=JSON.stringify(rec);
+  var old=(rec.rows||[]).filter(function(x){return x&&x.name;}),want=rows||[];
+  var keys={},snap=rec.srcRowKeys,i,j;
+  for(i=0;i<want.length;i++)keys[obRowKey(want[i])]=1;
+  /* 历史单无行快照：首次同步时按当前订单能确定（同 pid+批号）的行建立，负单则整单视为自动行 */
+  if(!snap){
+    snap={};
+    for(i=0;i<old.length;i++){
+      var r0=old[i],g0=String(r0.name||'').indexOf('（差价）')>=0||Number(r0.qty)<0;
+      if(negMode?!!r0.pid:(!!r0.pid&&!g0&&keys[obRowKey(r0)]))snap[obRowKey(r0)]=1;
+    }
+  }
+  var pool=[],keep=[];
+  for(i=0;i<old.length;i++){
+    var r=old[i];
+    if(r.auto===1||snap[obRowKey(r)])pool.push(r);   /* 订单自动生成的行 */
+    else keep.push(r);                                 /* 手工新增行 / 差价行：一律保留 */
+  }
+  var used=[],out=[];
+  for(j=0;j<want.length;j++){
+    var w=want[j],m=null;
+    for(i=0;i<pool.length;i++)if(used.indexOf(pool[i])<0&&obRowKey(pool[i])===obRowKey(w)){m=pool[i];break;}
+    if(!m)for(i=0;i<pool.length;i++)if(used.indexOf(pool[i])<0&&String(pool[i].pid||'')===String(w.pid||'')){m=pool[i];break;}
+    if(m){
+      used.push(m);
+      var amt=m.amt;   /* 手工改过的金额保留 */
+      for(var f in w)if(w.hasOwnProperty(f))m[f]=w[f];
+      delete m.amt;if(amt!==undefined)m.amt=amt;
+      out.push(m);
+    }else out.push(w);   /* 订单新增的产品行 */
+  }
+  for(i=0;i<keep.length;i++)out.push(keep[i]);
+  rec.rows=out;                 /* pool 中未用掉的 = 订单已删掉的自动行，自然移除 */
+  rec.srcRowKeys=keys;         /* 行快照：下次同步据此判定「订单删掉的行」 */
+  if(JSON.stringify(rec)!==__b)touch(rec);   /* 幂等：没有实际变化不打戳、不触发云推送 */
+}
+/* 表头：只在字段仍等于上次订单快照（没被人工改过）时更新，避免覆盖手工修改 */
+function obSyncAutoHead(rec,o1,cust){
+  var __b=JSON.stringify(rec);
+  var sn=rec.srcSnap||{shipDate:rec.shipDate,custName:rec.custName,addr:rec.addr};
+  var fresh={shipDate:o1.shipDate||today(),custName:o1.custName||o1.agentName||'',addr:cust?(cust.addr||''):''};
+  if(String(rec.shipDate||'')===String(sn.shipDate||''))rec.shipDate=fresh.shipDate;
+  if(String(rec.saleDate||'')===String(sn.shipDate||''))rec.saleDate=fresh.shipDate;
+  if(fresh.custName&&String(rec.custName||'')===String(sn.custName||''))rec.custName=fresh.custName;
+  if(fresh.addr&&String(rec.addr||'')===String(sn.addr||''))rec.addr=fresh.addr;
+  if(!rec.custId&&cust)rec.custId=cust.id||'';
+  if(!rec.staff)rec.staff={sale:OB_DEFAULT_STAFF.sale,ticket:OB_DEFAULT_STAFF.ticket,shipper:OB_DEFAULT_STAFF.shipper,check:OB_DEFAULT_STAFF.check};
+  rec.srcSnap=fresh;
+  if(JSON.stringify(rec)!==__b)touch(rec);
+}
+/* 销售订单改单号：已生成的自动出库单跟着改挂到新订单号（出库单号本身不变） */
+function obRebindAutoNo(oldNo,newNo){
+  if(!oldNo||!newNo||oldNo===newNo)return;
+  for(var i=0;i<(db.outbounds||[]).length;i++){
+    var x=db.outbounds[i];
+    if(x.srcNo===oldNo){x.srcNo=newNo;touch(x);}
+  }
+  if(OB&&OB.srcNo===oldNo)OB.srcNo=newNo;
 }
 var OB_AUTO_FROM='2026-12-05';   /* 发货日期在此（含）之后的销售订单才自动生成出库单，补录旧单不生成 */
 function obAutoFromOrders(orderNo){
@@ -2654,9 +2719,10 @@ function obAutoFromOrders(orderNo){
   /* ---- 正数出库单：实际盒数 × 开票价（如十赠一即 11 盒带金额） ---- */
   var rec=null;
   for(var k2=0;k2<(db.outbounds||[]).length;k2++){var x=db.outbounds[k2];if(x.srcNo===orderNo&&(x.pair||'pos')==='pos')rec=x;}
-  if(rec&&rec.obManual)return;   /* 用户已手动改过这张自动单：不覆盖人工修改（整单含赠品负单都不动） */
   if(!rec){rec={id:uid(),srcNo:orderNo,no:obNextNo()};db.outbounds.push(rec);}
-  obFillAuto(rec,o1,cust,rows);
+  /* 用户手动编辑过的自动单：不再整单跳过，改为按订单增量同步对应行（手工新增行/金额保留） */
+  if(rec.obManual){obSyncAutoHead(rec,o1,cust);obSyncAutoRows(rec,rows);}
+  else obFillAuto(rec,o1,cust,rows);
   /* ---- 负数出库单（差价）：带赠品订单自动生成，单号顺延；数量=赠品数负值，名称加（差价）；
          正数+负数两张总金额=销售订单金额。订单删掉赠品后负数单同步清掉 ---- */
   var hasGift=false;for(var gp in giftQty)if(giftQty[gp]>0)hasGift=true;
@@ -2672,15 +2738,37 @@ function obAutoFromOrders(orderNo){
       nr.qty=-giftQty[pid];
       nrs.push(nr);
     }
-    obFillAuto(neg,o1,cust,nrs);
-  }else if(neg){
+    if(neg.obManual){obSyncAutoHead(neg,o1,cust);obSyncAutoRows(neg,nrs,true);}
+    else obFillAuto(neg,o1,cust,nrs);
+  }else if(neg&&!neg.obManual){   /* 订单删掉赠品：手动编辑过的负单不自动删，避免丢人工数据 */
     markDel(neg.id);
     db.outbounds=db.outbounds.filter(function(x4){return x4.id!==neg.id;});
     if(OB&&OB.id===neg.id)OB=null;
   }
-  touch(rec);
+}
+/* 云端合并 / 页面自检后：把已生成但没跟上订单修改的自动出库单补齐（幂等，无变化不打戳） */
+function obAutoHeal(){
+  var list=(db.outbounds||[]).slice(),seen={},changed=false;
+  for(var i=0;i<list.length;i++){
+    var r=list[i];if(!r||!r.srcNo||seen[r.srcNo])continue;seen[r.srcNo]=1;
+    var before=JSON.stringify(r);
+    try{obAutoFromOrders(r.srcNo);}catch(e){}
+    if(JSON.stringify(r)!==before)changed=true;
+  }
+  return changed;
+}
+var _obHealed=0;   /* 每个页面生命周期只自检一次，避免 20s 周期拉取反复全表比对 */
+function obHealAndPush(){
+  if(_obHealed)return false;
+  _obHealed=1;
+  if(!obAutoHeal())return false;
+  _IDX_VER++;
+  try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}
+  _dirty=true;flushPush();
+  return true;
 }
 function obFillAuto(rec,o1,cust,rows){
+  var __b=JSON.stringify(rec);
   rec.shipDate=o1.shipDate||today();
   rec.saleDate=rec.shipDate;   /* 销售日期同发货日期 */
   rec.custName=o1.custName||o1.agentName||'';
@@ -2688,7 +2776,9 @@ function obFillAuto(rec,o1,cust,rows){
   rec.addr=cust?(cust.addr||''):'';
   rec.rows=rows;
   rec.staff={sale:OB_DEFAULT_STAFF.sale,ticket:OB_DEFAULT_STAFF.ticket,shipper:OB_DEFAULT_STAFF.shipper,check:OB_DEFAULT_STAFF.check};
-  touch(rec);
+  rec.srcSnap={shipDate:rec.shipDate,custName:rec.custName,addr:rec.addr};   /* 后续该单被手动编辑时，据此判断表头字段是否被人工改过 */
+  rec.srcRowKeys={};for(var si=0;si<rows.length;si++)rec.srcRowKeys[obRowKey(rows[si])]=1;   /* 行快照 */
+  if(JSON.stringify(rec)!==__b)touch(rec);
 }
 function obPairOf(r){   /* 同一订单的正/负配对单 */
   if(!r||!r.srcNo)return null;
@@ -5264,6 +5354,7 @@ function saveOrderForm(){
       tax:Number(it.tax)||0,refund:Number(it.refund)||0,gift:it.gift?1:0,payMethod:payMethod,note:note,
       polId:polId,polText:polText});
   });
+  if(OF.oldNo&&OF.oldNo!==no)obRebindAutoNo(OF.oldNo,no);   /* 订单号改了：对应自动出库单跟着改挂 */
   obAutoFromOrders(no);   /* 销售订单保存后自动生成/更新对应出库单明细 */
   save();closeModal();render();
 }
@@ -5622,8 +5713,9 @@ function delOrder(id){  var o=db.orders.filter(function(x){return x.id===id;})[0
   var sh=db.shipments.filter(function(s){return s.orderNo===o.no;}).length;
   var py=db.payments.filter(function(s){return s.orderNo===o.no;}).length;
   var wn=db.wnotes.filter(function(x){return String(x.no)===String(o.no);}).length;
+  var obN=db.outbounds.filter(function(x){return x.srcNo===o.no&&!x.obManual;}).length;
   var msg=others>0?('该订单号下还有 '+others+' 条其他产品行，本次仅删除这一行「'+(o.prodLabel||'')+'」。确定？')
-    :('删除订单 '+o.no+' 将同时删除其 '+sh+' 条发货、'+py+' 条回款记录'+(wn?('、'+wn+' 条工作纪要'):'')+'（库存不受影响）。确定？');
+    :('删除订单 '+o.no+' 将同时删除其 '+sh+' 条发货、'+py+' 条回款记录'+(wn?('、'+wn+' 条工作纪要'):'')+(obN?('、'+obN+' 张自动出库单'):'')+'（库存不受影响）。确定？');
   if(!confirm(msg))return;
   var gone=[id];
   if(!others){
@@ -5637,7 +5729,14 @@ function delOrder(id){  var o=db.orders.filter(function(x){return x.id===id;})[0
     db.shipments=db.shipments.filter(function(x){return x.orderNo!==o.no;});
     db.payments=db.payments.filter(function(x){return x.orderNo!==o.no&&x.shipNo!==o.no;});
     db.wnotes=db.wnotes.filter(function(x){return String(x.no)!==String(o.no);});
+    var obs=db.outbounds.filter(function(x){return x.srcNo===o.no&&!x.obManual;});
+    if(obs.length){
+      markDel(obs.map(function(x){return x.id;}));
+      db.outbounds=db.outbounds.filter(function(x){return x.srcNo!==o.no||x.obManual;});
+      if(OB&&obs.filter(function(x){return x.id===OB.id;}).length)OB=null;
+    }
   }
+  obAutoFromOrders(o.no);   /* 删掉订单行后，对应自动出库单同步移除该行 */
   save();render();
 }
 function exportOrder(vs){
