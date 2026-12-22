@@ -959,6 +959,7 @@ function pullCloud(){
         if(healSerialDates())changed=true;   /* 自愈后必须回传云端，避免其他设备又拿到序列号 */
         if(_HEALED){changed=true;_HEALED=0;}
         if(autoMatchPays(true).n)changed=true;   /* 完全能确定的回款↔订单自动联动，没把握的不动 */
+        if(giftPolicyHeal())changed=true;   /* 政策赠品行补齐（幂等，只补明确挂政策的单） */
         _obHealed=1;if(obAutoHeal())changed=true;   /* 自动出库单跟上销售订单的修改（含历史被打上人工标记的单） */
         var newT=Math.max(lt,ct);
         if(newT>lt){db._t=newT;changed=true;}
@@ -998,7 +999,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261222b',_verChecking=false;
+var APP_VER='20261222c',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2700,12 +2701,17 @@ function obAutoFromOrders(orderNo){
   var o1=list[0];
   if(String(o1.shipDate||'')<OB_AUTO_FROM)return;   /* 12-05 之前补录的销售订单不出库单 */
   var cust=db.customers.filter(function(c){return (o1.custName&&c.company===o1.custName)||(o1.agentId&&c.id===o1.agentId);})[0]||null;
+  /* 已有人工「（差价）」行的单：赠品已按人工方式体现，政策赠品行不再并入正单、也不再自动生成/删除差价页 */
+  var posRec=null;
+  for(var pm=0;pm<(db.outbounds||[]).length;pm++){var px=db.outbounds[pm];if(px.srcNo===orderNo&&(px.pair||'pos')==='pos')posRec=px;}
+  var manualDiff=!!(posRec&&(posRec.rows||[]).filter(function(r){return r&&String(r.name||'').indexOf('（差价）')>=0&&r.auto!==1;}).length);
   var rows=[],giftTpl={},giftQty={};
   for(var i=0;i<list.length;i++){
     var o=list[i],q=(Number(o.qtyUnits)||Number(o.qtyBoxes)||0);
     if(q<=0)continue;
     var r=obRowFromOrder(o);
     if(o.gift){
+      if(manualDiff)continue;   /* 已由人工差价行体现：赠品行既不并入正单，也不生成差价页 */
       /* 赠品行：数量并入正数单同产品行（实际盒数），并记录赠品数供负数单使用 */
       giftQty[o.pid]=(giftQty[o.pid]||0)+q;
       giftTpl[o.pid]=r;
@@ -2740,11 +2746,47 @@ function obAutoFromOrders(orderNo){
     }
     if(neg.obManual){obSyncAutoHead(neg,o1,cust);obSyncAutoRows(neg,nrs,true);}
     else obFillAuto(neg,o1,cust,nrs);
-  }else if(neg&&!neg.obManual){   /* 订单删掉赠品：手动编辑过的负单不自动删，避免丢人工数据 */
+  }else if(neg&&!neg.obManual&&!manualDiff){   /* 订单删掉赠品：手动编辑过的负单不自动删，避免丢人工数据 */
     markDel(neg.id);
     db.outbounds=db.outbounds.filter(function(x4){return x4.id!==neg.id;});
     if(OB&&OB.id===neg.id)OB=null;
   }
+}
+/* ===== 政策赠品自愈：挂了赠货政策、但明细里缺赠品行的订单，按整单同产品数量合计补一行（幂等） =====
+   只补「明确挂了政策」的单，不批量刷历史数据；已有赠品行或用户主动删过赠品（giftSkip）的单跳过。 */
+function giftPolicyHeal(){
+  var pols={},byNo={},added=0;
+  (db.prodPolicies||[]).forEach(function(p){if(p&&p.id)pols[p.id]=p;});
+  (db.orders||[]).forEach(function(o){if(o&&o.no)(byNo[o.no]=byNo[o.no]||[]).push(o);});
+  Object.keys(byNo).forEach(function(no){
+    var rows=byNo[no];
+    if(rows.some(function(x){return x.gift||x.giftSkip;}))return;
+    var pol=pols[String(rows[0].polId||'')];
+    if(!pol||policyType(pol)!=='赠货'||!policyActive(pol,rows[0].shipDate||today()))return;
+    var b=Number(pol.giftBuy)||0,g=Number(pol.giftGet)||0,pn=String(pol.prodName||'').trim(),ps=String(pol.spec||'').trim();
+    if(!b||!g||!pn)return;
+    var tpls={};
+    rows.forEach(function(o){
+      var p=findProd(o.pid);
+      if(p&&String(p.name||'').trim()===pn&&(!ps||String(p.spec||'').trim()===ps)&&!tpls[o.pid])tpls[o.pid]=o;
+    });
+    Object.keys(tpls).forEach(function(pid){
+      var qty=0;
+      rows.forEach(function(o){if(o.pid===pid&&!o.gift)qty+=Number(o.qtyUnits)||0;});
+      var gq=Math.floor(qty/b)*g;
+      if(!(gq>0))return;
+      var t=tpls[pid],p=findProd(pid);
+      db.orders.push({id:uid(),no:no,cat:t.cat||'',agentId:t.agentId||'',agentName:t.agentName||'',
+        custName:t.custName||'',shipDate:t.shipDate||'',std:t.std||PRICE_STDS[0],pid:pid,
+        prodLabel:t.prodLabel||prodLabel(p),batchNo:t.batchNo||'',qtyBoxes:0,qtyUnits:gq,
+        basePrice:Number(t.basePrice)||0,supplyPrice:0,invoicePrice:0,amount:0,
+        rebate:0,rebateOn:false,rebatePer:0,tax:0,refund:0,gift:1,
+        payMethod:t.payMethod||'',note:t.note||'',polId:t.polId||'',polText:t.polText||'',_t:Date.now()});
+      added++;
+    });
+  });
+  if(added){_IDX_VER++;try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}}
+  return added;
 }
 /* 云端合并 / 页面自检后：把已生成但没跟上订单修改的自动出库单补齐（幂等，无变化不打戳） */
 function obAutoHeal(){
@@ -5312,6 +5354,8 @@ function renderOrderForm(){
   h+='<div class="fitem full"><label>订单备注</label><textarea data-k="note">'+esc(OF.note)+'</textarea></div>';
   document.getElementById('mBody').innerHTML=h;
   orderRenderItems();
+  orderPolRefresh();      /* DOM 写好后重建政策下拉，保留已选政策 */
+  orderGiftCheckAll();    /* 编辑已有订单时，符合赠货政策的赠品行即时补上 */
 }
 function saveOrderForm(){
   var no=(formVal('no')||'').trim();
@@ -5321,6 +5365,7 @@ function saveOrderForm(){
   if(!agent){alert('请填写或选择代理商');return;}
   if(!custName){alert('请填写客户名称');return;}
   if(!shipDate){alert('请选择发货日期');return;}
+  orderGiftCheckAll();   /* 保存前兜底：符合赠货政策的赠品行一定随订单落库 */
   var items=[];
   for(var i=0;i<OF.items.length;i++){
     var it=OF.items[i];if(!it.pid)continue;
@@ -5370,7 +5415,8 @@ function orderPolList(agent,custName,shipDate){
   });
 }
 function orderPolOptsHTML(keep){
-  var list=orderPolList(formVal('agent'),formVal('custName'),formVal('shipDate'));
+  /* 表单刚拼好还没写入 DOM 时 formVal 取不到值：用 OF 的表头值兜底，避免下拉列不出政策 */
+  var list=orderPolList(formVal('agent')||(OF&&OF.agent)||'',formVal('custName')||(OF&&OF.custName)||'',formVal('shipDate')||(OF&&OF.shipDate)||'');
   var h='<option value="">无</option>';
   list.forEach(function(r){
     var w=policyWindow(r);
@@ -5388,12 +5434,15 @@ function orderPolSel(sel){
     var r=db.prodPolicies.filter(function(x){return x.id===v;})[0];
     if(r){var w=policyWindow(r);el.value=r.prodName+' '+policyText(r)+(w.s?('（'+w.s+'~'+(w.e||'')+'）'):'')+' · '+policyExeMode(r);}
   }else if(v==='__custom__'){el.value='';try{el.focus();}catch(e){}}
+  OF.giftDeclined={};   /* 主动重选政策 → 解除上一次「不再赠货」 */
+  orderGiftCheckAll();
 }
 /* 客户 / 代理商 / 发货日期变化后重建政策下拉（保留已选项） */
 function orderPolRefresh(){
   var sel=formEl('polId');if(!sel)return;
   var keep=formVal('polId')||((formVal('polText')||'').trim()?'__custom__':'');
   sel.innerHTML=orderPolOptsHTML(keep);
+  orderGiftSoonAll();   /* 客户/代理商/日期/分类变化 → 政策与赠品一起重算 */
 }
 /* 订单表单：客户分类 → 代理商 → 客户名称 三级联动（数据来自客户档案，选项按首字母排序） */
 function orderAgentOpts(cat,keep){
@@ -5533,6 +5582,7 @@ function orderItemCatSel(i,sel){
   if(it.pid)orderGiftDrop(it.pid);
   it.prodCat=sel.value;it.pid='';it.batchNo='';
   orderRenderItems();
+  orderGiftSoonAll();
 }
 /* 批号单元格：免扣库存品种用手动文本框（可填任意批号），其余用库存批次下拉 */
 function orderBatchCellHTML(i,it){
@@ -5654,25 +5704,39 @@ function orderGiftSoon(i){
   if(_giftT)clearTimeout(_giftT);
   _giftT=setTimeout(function(){_giftT=null;var k=_giftI;if(k>=0&&OF.items[k]&&!OF.items[k].gift)orderGiftCheck(k);},600);
 }
+/* 表头/政策变化：防抖后按全部品种重算赠品（每次重新定位索引，避免插行后错位） */
+function orderGiftSoonAll(){
+  if(_giftT)clearTimeout(_giftT);
+  _giftI=-1;
+  _giftT=setTimeout(function(){_giftT=null;if(OF&&OF.items)orderGiftCheckAll();},600);
+}
+function orderGiftCheckAll(){
+  var pids=[],i,j,k;
+  for(i=0;i<OF.items.length;i++){var x=OF.items[i];if(x&&!x.gift&&x.pid&&pids.indexOf(x.pid)<0)pids.push(x.pid);}
+  for(j=0;j<pids.length;j++){
+    k=-1;
+    for(i=0;i<OF.items.length;i++)if(OF.items[i]&&!OF.items[i].gift&&OF.items[i].pid===pids[j]){k=i;break;}
+    if(k>=0)orderGiftCheck(k);
+  }
+}
 function orderGiftCheck(i){
   var it=OF.items[i];if(!it||!it.pid||it.gift)return;
-  var pol=policyMatchFor(it.pid,formVal('agent'),formVal('custName'),formVal('shipDate'));
+  OF.giftDeclined=OF.giftDeclined||{};
+  var pol=policyMatchFor(it.pid,formVal('agent')||OF.agent||'',formVal('custName')||OF.custName||'',formVal('shipDate')||OF.shipDate||'');
   if(!pol||policyType(pol)!=='赠货')return;
-  var b=Number(pol.giftBuy)||0,g=Number(pol.giftGet)||0,qty=Number(it.qty)||0;
+  var b=Number(pol.giftBuy)||0,g=Number(pol.giftGet)||0;
   if(!b||!g)return;
+  /* 买赠按整单同产品（可多批号多行）的数量合计计算，不再只按当前这一行 */
+  var qty=0;
+  for(var k=0;k<OF.items.length;k++){var x=OF.items[k];if(x&&!x.gift&&x.pid===it.pid)qty+=Number(x.qty)||0;}
   var giftQty=qty>=b?Math.floor(qty/b)*g:0;
   var gi=orderGiftIdx(it.pid);
   if(gi>=0){
-    var git=OF.items[gi];
-    if(giftQty>0&&Number(git.qty)!==giftQty){git.qty=giftQty;itSet(gi,'qty',giftQty);}
+    if(giftQty>0){var git=OF.items[gi];if(Number(git.qty)!==giftQty){git.qty=giftQty;itSet(gi,'qty',giftQty);}}
+    else{OF.items.splice(gi,1);orderRenderItems();}
     return;
   }
-  if(giftQty<=0)return;
-  OF.giftAsked=OF.giftAsked||{};
-  if(OF.giftAsked[it.pid]===giftQty)return;
-  var p=findProd(it.pid)||{};
-  if(!confirm('「'+(p.name||'')+'」符合赠货政策：买 '+b+' 赠 '+g+'，赠品 '+giftQty+' 件，金额 0 元（可手动修改）。\n自动添加赠品？'))return;
-  OF.giftAsked[it.pid]=giftQty;
+  if(giftQty<=0||OF.giftDeclined[it.pid])return;
   var gift=orderNewItem();
   gift.pid=it.pid;gift.prodCat=it.prodCat;gift.batchNo=it.batchNo;gift.qty=giftQty;
   gift.basePrice=it.basePrice;gift.supplyPrice=it.supplyPrice;gift.invoicePrice=it.invoicePrice;
@@ -5702,11 +5766,13 @@ function orderItemRebate(i,chk){
 function orderAddItem(){OF.items.push(orderNewItem());orderRenderItems();}
 function orderDelItem(i){
   var it=OF.items[i];if(!it)return;
+  if(it.gift){OF.giftDeclined=OF.giftDeclined||{};OF.giftDeclined[it.pid]=1;}
   var rm=[i];
   if(!it.gift)for(var k=OF.items.length-1;k>=0;k--){if(OF.items[k].gift&&OF.items[k].pid===it.pid)rm.push(k);}
   rm.sort(function(a,b){return b-a;});
   for(var j=0;j<rm.length;j++)OF.items.splice(rm[j],1);
   orderRenderItems();
+  orderGiftCheckAll();   /* 删主行后按新的合计数量重算其它品种赠品 */
 }
 function delOrder(id){  var o=db.orders.filter(function(x){return x.id===id;})[0];if(!o)return;
   var others=db.orders.filter(function(x){return x.no===o.no&&x.id!==id;}).length;
@@ -5725,6 +5791,8 @@ function delOrder(id){  var o=db.orders.filter(function(x){return x.id===id;})[0
   }
   markDel(gone);
   db.orders=db.orders.filter(function(x){return x.id!==id;});
+  /* 主动删掉赠品行：给该单其余行留标记，避免下次页面自愈又补回来 */
+  if(o.gift)db.orders.filter(function(x){return x.no===o.no;}).forEach(function(x){x.giftSkip=1;touch(x);});
   if(!others){
     db.shipments=db.shipments.filter(function(x){return x.orderNo!==o.no;});
     db.payments=db.payments.filter(function(x){return x.orderNo!==o.no&&x.shipNo!==o.no;});
@@ -11105,10 +11173,11 @@ function vToast(msg){
 initDocInput();
 var _purged=purgeDropProds();      /* 一次性清理停售规格：只跑一次，删除走墓碑同步 */
 var _migrated=prodPriceMigrate();  /* 一次性：旧分类并入自销 + 价格字段迁移 */
-if(_migrated){try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}}
+var _giftHealed=giftPolicyHeal(); /* 一次性：挂了赠货政策却缺赠品行的订单自动补行（幂等） */
+if(_migrated||_giftHealed){try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}}
 render();
 initCloud();
-if(_purged||_migrated)setTimeout(function(){_dirty=true;if(cloudReady)flushPush();},900);
+if(_purged||_migrated||_giftHealed)setTimeout(function(){_dirty=true;if(cloudReady)flushPush();},900);
 </script>
 </body>
 </html>
