@@ -996,7 +996,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261221c',_verChecking=false;
+var APP_VER='20261222a',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2198,8 +2198,9 @@ function numCNY(n){
   var s=head+t;
   return Number(n)<0?'负'+s:s;   /* 负数出库单（差价）金额大写带「负」前缀 */
 }
-/* ---- 打印页面构建：一页 12 行明细 + 表尾（本页小计/总计/大写）+ 落款 ---- */
-function obPageHTML(r,rows,pi,pn,sub,total){
+/* ---- 打印页面构建：一页 9 行明细 + 表尾（本页小计/总计/大写）+ 落款 ----
+   gpi/gpn = 本次打印的全局页码（正/负配对单一次打印时跨单连续编号） */
+function obPageHTML(r,rows,pi,pn,sub,total,gpi,gpn){
   var st=r.staff||{};
   var h='<div class="ob-page">'
     +'<div class="ob-title">'+OB_COMPANY+'产品出库单（随货同行单）</div>'
@@ -2228,7 +2229,7 @@ function obPageHTML(r,rows,pi,pn,sub,total){
     +'<div class="frow"><span>销售员 '+esc(st.sale||'')+'</span><span>开票员 '+esc(st.ticket||'')+'</span><span>发货员 '+esc(st.shipper||'')+'</span><span>复核员 '+esc(st.check||'')+'</span></div>'
     +'<div>生产企业（上市许可持有人）：'+OB_COMPANY+'</div>'
     +'<div class="frow"><span>地址：'+OB_ADDR+'</span><span>电话：'+OB_TEL+'</span></div>'
-    +'<div class="flast"><span>药品属特殊商品：非质量问题概不退换！</span><span>此单为公司出库专用票据　第'+(pi+1)+'页 共'+pn+'页</span></div>'
+    +'<div class="flast"><span>药品属特殊商品：非质量问题概不退换！</span><span>此单为公司出库专用票据　第'+(gpi||pi+1)+'页 共'+(gpn||pn)+'页</span></div>'
     +'</div></div>';
   return h;
 }
@@ -2280,17 +2281,41 @@ function obSyncProdFields(rows){
     obFillRowDates(row,false);
   }
 }
+/* 一次打印的单据序列：有「差价」配对单时正数单在前、负数单在后（与导出两个 sheet 同序），否则只有本单 */
+function obPairRecs(r){
+  if(!r)return [];
+  var pair=obPairOf(r);
+  if(!pair)return [r];
+  return r.pair==='neg'?[pair,r]:[r,pair];
+}
+/* 本次打印的总页数（列表「页数」列与预览/打印一致） */
+function obPairPageCount(r){
+  var recs=obPairRecs(r),n=0;
+  for(var k=0;k<recs.length;k++)n+=Math.max(1,Math.ceil((recs[k].rows||[]).filter(function(x){return x&&x.name;}).length/OB_PPAGE));
+  return n;
+}
+/* 页序列：每张单按 OB_PPAGE 拆页，页内小计/总计按各自单据算，页码跨单连续 */
+function obPageList(r){
+  var recs=obPairRecs(r),pages=[],k,p,i;
+  for(k=0;k<recs.length;k++){
+    var rec=recs[k];
+    obSyncCustFields(rec);   /* 收货地址等客户档案后补的信息：预览/打印/导出前自动补齐 */
+    obSyncProdFields(rec.rows||[]);
+    var rows=(rec.rows||[]).filter(function(x){return x&&x.name;});
+    var pn=Math.max(1,Math.ceil(rows.length/OB_PPAGE)),total=obTotalOf(rec);
+    for(p=0;p<pn;p++){
+      var sub=0;
+      for(i=p*OB_PPAGE;i<Math.min((p+1)*OB_PPAGE,rows.length);i++)sub+=obAmtOf(rows[i]);
+      pages.push({rec:rec,rows:rows,pi:p,pn:pn,sub:Math.round(sub*1000)/1000,total:total});
+    }
+  }
+  return pages;
+}
 function obPagesHTML(r){
-  obSyncCustFields(r);   /* 收货地址等客户档案后补的信息：预览/打印/导出前自动补齐 */
-  obSyncProdFields(r.rows||[]);
-  var rows=(r.rows||[]).filter(function(x){return x&&x.name;});
-  var total=obTotalOf(r);
-  var pn=Math.max(1,Math.ceil(rows.length/OB_PPAGE));
-  var h='';
-  for(var p=0;p<pn;p++){
-    var sub=0;
-    for(var i=p*OB_PPAGE;i<Math.min((p+1)*OB_PPAGE,rows.length);i++)sub+=obAmtOf(rows[i]);
-    h+=obPageHTML(r,rows,p,pn,Math.round(sub*1000)/1000,total);
+  var pages=obPageList(r),h='';
+  for(var i=0;i<pages.length;i++){
+    var pg=pages[i];
+    h+=obPageHTML(pg.rec,pg.rows,pg.pi,pg.pn,pg.sub,pg.total,i+1,pages.length);
   }
   return h;
 }
@@ -2368,7 +2393,7 @@ function renderPrint(box){
   h+='<div class="card"><div class="card-hd"><h3><span class="hd-ic">📄</span>已开出库单</h3><div class="sp"><span class="tag">共 '+list.length+' 张 · 点击行在上方预览</span></div></div><div class="card-bd"><div class="tbl-wrap"><div class="tbl-scroll"><table class="tbl" id="obListTbl"><thead><tr><th>单号</th><th>发货日期</th><th>收货单位</th><th>品种数</th><th class="num-r">总计金额</th><th>页数</th><th>操作</th></tr></thead><tbody>';
   if(!list.length)h+='<tr><td colspan="7" style="text-align:center;color:var(--sub);padding:14px">还没有开出库单，在上方填写后点「保存」</td></tr>';
   for(var j=0;j<list.length;j++){
-    var r=list[j],pn2=Math.max(1,Math.ceil((r.rows||[]).filter(function(x){return x&&x.name;}).length/OB_PPAGE));
+    var r=list[j],pn2=obPairPageCount(r);   /* 有差价配对单时页数含正/负两页，与实际打印一致 */
     h+='<tr'+((j+1)%2===0?' class="z2"':'')+' onclick="obPreviewRow(\''+r.id+'\',this)" style="cursor:pointer"><td>'+esc(r.no)+(r.pair==='neg'?' <span class="tag c3">差价</span>':'')+'</td><td>'+esc(r.shipDate||'')+'</td><td>'+esc(r.custName||'')+'</td>'
       +'<td>'+((r.rows||[]).filter(function(x){return x&&x.name;}).length)+'</td>'
       +'<td class="num-r">'+fmtM(obTotalOf(r))+'</td><td>'+pn2+'</td>'
@@ -2730,7 +2755,7 @@ function obXlsxStyles(){
     +'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 }
 /* 单页 18 行 × 12 列的单元格矩阵；base 为该页第一行的绝对行号（0-based）。文本统一在写 XML 时转义 */
-function obXlsxPage(r,rows,pi,pn,sub,total,base){
+function obXlsxPage(r,rows,pi,pn,sub,total,base,gpi,gpn){
   var st=r.staff||{},o={rows:[],heights:[],merges:[]},ri=0;
   function cell(v,s,n){return {v:v,s:s,n:!!n};}
   function blank(s){var a=[];for(var c=0;c<12;c++)a.push(cell('',s));return a;}
@@ -2776,17 +2801,17 @@ function obXlsxPage(r,rows,pi,pn,sub,total,base){
   a=blank(OB_XS.left);a[0]=cell('生产企业（上市许可持有人）：'+OB_COMPANY,OB_XS.left);obAddRow(a,15.75);merge(ri-1,0,11);
   a=blank(OB_XS.left);a[0]=cell('地址：'+OB_ADDR,OB_XS.left);a[7]=cell('电话：'+OB_TEL,OB_XS.right);obAddRow(a,15.75);merge(ri-1,0,6);merge(ri-1,7,11);
   a=blank(OB_XS.left);a[0]=cell('药品属特殊商品：非质量问题概不退换！',OB_XS.left);
-  a[7]=cell('此单为公司出库专用票据　第'+(pi+1)+'页 共'+pn+'页',OB_XS.right);obAddRow(a,15.75);merge(ri-1,0,6);merge(ri-1,7,11);
+  a[7]=cell('此单为公司出库专用票据　第'+(gpi||pi+1)+'页 共'+(gpn||pn)+'页',OB_XS.right);obAddRow(a,15.75);merge(ri-1,0,6);merge(ri-1,7,11);
   return o;
 }
 /* 单张纸（一页 18 行）→ 一个 worksheet：每页独立 sheet，打印标准内置，导出后无需手动调节 */
-function obXlsxSheetXML(rec,pi,pn){
-  obSyncProdFields(rec.rows||[]);
+function obXlsxSheetXML(rec,pi,pn,gpi,gpn){
+  obSyncCustFields(rec);obSyncProdFields(rec.rows||[]);
   var rows=(rec.rows||[]).filter(function(x){return x&&x.name;});
   pi=pi||0;pn=pn||Math.max(1,Math.ceil(rows.length/OB_PPAGE));
   var total=obTotalOf(rec),sub=0;
   for(var i=pi*OB_PPAGE;i<Math.min((pi+1)*OB_PPAGE,rows.length);i++)sub+=obAmtOf(rows[i]);
-  var pg=obXlsxPage(rec,rows,pi,pn,Math.round(sub*1000)/1000,total,0);
+  var pg=obXlsxPage(rec,rows,pi,pn,Math.round(sub*1000)/1000,total,0,gpi,gpn);
   var all=pg.rows,H=pg.heights,merges=pg.merges;
   var xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     +'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -2840,7 +2865,7 @@ function obXlsxFiles(sheets){
     wr+='<Relationship Id="rId'+si+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+si+'.xml"/>';
     dns+='<definedName name="_xlnm.Print_Area" localSheetId="'+i+'">'
       +obXmlEsc("'"+String(items[i].name).replace(/'/g,"''")+"'")+'!$A$1:$L$18</definedName>';
-    files.push({name:'xl/worksheets/sheet'+si+'.xml',data:obXlsxSheetXML(items[i].rec,items[i].pi,items[i].pn)});
+    files.push({name:'xl/worksheets/sheet'+si+'.xml',data:obXlsxSheetXML(items[i].rec,items[i].pi,items[i].pn,i+1,items.length)});
   }
   ct+='</Types>';
   wb+='</sheets><definedNames>'+dns+'</definedNames></workbook>';
