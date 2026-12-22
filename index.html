@@ -999,7 +999,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261222c',_verChecking=false;
+var APP_VER='20261222d',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2634,10 +2634,21 @@ function obRowFromOrder(o){
 }
 /* ---- 人工编辑过的自动单：按销售订单增量同步，只动订单能确定的行，手工新增行/手工金额一律保留 ---- */
 function obRowKey(r){return String(r.pid||'')+'|'+String(r.batchNo||'');}
+/* 订单改规格/批号：出库单里「同产品名的旧规格/旧批号行」就地改成订单当前信息；
+   只更新订单/产品档案能确定的字段，手工改过的数量、单价、金额一律保留 */
+var OB_ORDER_FIELDS=['pid','name','approveNo','spec','pack','dosage','unit','batchNo','prodDate','expire'];
+function obFixStaleRow(r,w){
+  for(var fi=0;fi<OB_ORDER_FIELDS.length;fi++)r[OB_ORDER_FIELDS[fi]]=w[OB_ORDER_FIELDS[fi]];
+}
+/* 是否可判定为「订单自动生成的旧行」：带 auto 标记 / 命中上次行快照 / 数量单价与订单当前行完全一致 */
+function obStaleLooksAuto(r,w,snap){
+  if(r.auto===1||snap[obRowKey(r)])return true;
+  return String(r.qty||'')===String(w.qty||'')&&String(r.price||'')===String(w.price||'');
+}
 function obSyncAutoRows(rec,rows,negMode){
   var __b=JSON.stringify(rec);
   var old=(rec.rows||[]).filter(function(x){return x&&x.name;}),want=rows||[];
-  var keys={},snap=rec.srcRowKeys,i,j;
+  var keys={},snap=rec.srcRowKeys,vals=rec.srcRowVals||{},i,j;
   for(i=0;i<want.length;i++)keys[obRowKey(want[i])]=1;
   /* 历史单无行快照：首次同步时按当前订单能确定（同 pid+批号）的行建立，负单则整单视为自动行 */
   if(!snap){
@@ -2647,28 +2658,59 @@ function obSyncAutoRows(rec,rows,negMode){
       if(negMode?!!r0.pid:(!!r0.pid&&!g0&&keys[obRowKey(r0)]))snap[obRowKey(r0)]=1;
     }
   }
-  var pool=[],keep=[];
+  var pool=[],keep=[],autoUsed={},keyWant={};
+  for(i=0;i<want.length;i++){var kw0=obRowKey(want[i]);keyWant[kw0]=(keyWant[kw0]||0)+1;}
   for(i=0;i<old.length;i++){
-    var r=old[i];
-    if(r.auto===1||snap[obRowKey(r)])pool.push(r);   /* 订单自动生成的行 */
-    else keep.push(r);                                 /* 手工新增行 / 差价行：一律保留 */
+    var r=old[i],rk=obRowKey(r);
+    /* 同一订单行键最多匹配 want 中该键的行数，多出来的同键行按手工行保留，避免误删手工编辑过的单 */
+    if((r.auto===1||snap[rk])&&(autoUsed[rk]||0)<(keyWant[rk]||1)){pool.push(r);autoUsed[rk]=(autoUsed[rk]||0)+1;}
+    else keep.push(r);   /* 手工新增行 / 差价行 / 同键多余行：一律保留 */
   }
   var used=[],out=[];
   for(j=0;j<want.length;j++){
-    var w=want[j],m=null;
+    var w=want[j],m=null,stale=false;
     for(i=0;i<pool.length;i++)if(used.indexOf(pool[i])<0&&obRowKey(pool[i])===obRowKey(w)){m=pool[i];break;}
     if(!m)for(i=0;i<pool.length;i++)if(used.indexOf(pool[i])<0&&String(pool[i].pid||'')===String(w.pid||'')){m=pool[i];break;}
+    /* 订单换了规格/批号（pid 与批号都变）：同产品名的旧自动行就地更新，不删旧加新、不丢手工改过的数量/单价/金额 */
+    if(!m)for(i=0;i<pool.length;i++){
+      var sp=pool[i];
+      if(used.indexOf(sp)>=0||keys[obRowKey(sp)])continue;
+      if(String(sp.name||'')!==String(w.name||''))continue;
+      if(String(sp.name||'').indexOf('（差价）')>=0||Number(sp.qty)<0)continue;
+      m=sp;stale=true;break;
+    }
     if(m){
       used.push(m);
-      var amt=m.amt;   /* 手工改过的金额保留 */
-      for(var f in w)if(w.hasOwnProperty(f))m[f]=w[f];
-      delete m.amt;if(amt!==undefined)m.amt=amt;
+      if(stale)obFixStaleRow(m,w);
+      else{
+        var amt=m.amt,oldV=vals[obRowKey(m)]||{},mq=m.qty,mp=m.price;
+        for(var f in w)if(w.hasOwnProperty(f))m[f]=w[f];
+        /* 与上次订单期望值一致 = 未手工改过，跟随订单；不一致 = 手工改过，保留手工值 */
+        if(oldV.qty!==undefined&&String(mq||'')!==String(oldV.qty||''))m.qty=mq;
+        if(oldV.price!==undefined&&String(mp||'')!==String(oldV.price||''))m.price=mp;
+        delete m.amt;if(amt!==undefined)m.amt=amt;
+      }
       out.push(m);
     }else out.push(w);   /* 订单新增的产品行 */
+  }
+  /* 手动编辑过的单里，未带 auto 标记但确为订单旧行的残留（同产品名、旧规格/批号）：同步订单信息，手工值不动 */
+  for(i=0;i<keep.length;i++){
+    var kr=keep[i];
+    if(!kr.pid||keys[obRowKey(kr)])continue;
+    if(String(kr.name||'').indexOf('（差价）')>=0||Number(kr.qty)<0)continue;
+    for(j=0;j<want.length;j++){
+      var kw=want[j];
+      if(String(kw.name||'')!==String(kr.name||'')||obRowKey(kw)===obRowKey(kr))continue;
+      if(!obStaleLooksAuto(kr,kw,snap))continue;
+      obFixStaleRow(kr,kw);
+      break;
+    }
   }
   for(i=0;i<keep.length;i++)out.push(keep[i]);
   rec.rows=out;                 /* pool 中未用掉的 = 订单已删掉的自动行，自然移除 */
   rec.srcRowKeys=keys;         /* 行快照：下次同步据此判定「订单删掉的行」 */
+  rec.srcRowVals={};            /* 订单期望值快照：下次同步据此判定数量/单价是否被手工改过 */
+  for(i=0;i<want.length;i++)rec.srcRowVals[obRowKey(want[i])]={qty:String(want[i].qty||''),price:String(want[i].price||'')};
   if(JSON.stringify(rec)!==__b)touch(rec);   /* 幂等：没有实际变化不打戳、不触发云推送 */
 }
 /* 表头：只在字段仍等于上次订单快照（没被人工改过）时更新，避免覆盖手工修改 */
@@ -2819,7 +2861,11 @@ function obFillAuto(rec,o1,cust,rows){
   rec.rows=rows;
   rec.staff={sale:OB_DEFAULT_STAFF.sale,ticket:OB_DEFAULT_STAFF.ticket,shipper:OB_DEFAULT_STAFF.shipper,check:OB_DEFAULT_STAFF.check};
   rec.srcSnap={shipDate:rec.shipDate,custName:rec.custName,addr:rec.addr};   /* 后续该单被手动编辑时，据此判断表头字段是否被人工改过 */
-  rec.srcRowKeys={};for(var si=0;si<rows.length;si++)rec.srcRowKeys[obRowKey(rows[si])]=1;   /* 行快照 */
+  rec.srcRowKeys={};rec.srcRowVals={};
+  for(var si=0;si<rows.length;si++){
+    rec.srcRowKeys[obRowKey(rows[si])]=1;   /* 行快照 */
+    rec.srcRowVals[obRowKey(rows[si])]={qty:String(rows[si].qty||''),price:String(rows[si].price||'')};   /* 订单期望值快照 */
+  }
   if(JSON.stringify(rec)!==__b)touch(rec);
 }
 function obPairOf(r){   /* 同一订单的正/负配对单 */
