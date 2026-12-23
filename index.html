@@ -999,7 +999,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261222d',_verChecking=false;
+var APP_VER='20261223a',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2401,9 +2401,10 @@ function renderPrint(box){
       +'<td>'+((r.rows||[]).filter(function(x){return x&&x.name;}).length)+'</td>'
       +'<td class="num-r">'+fmtM(obTotalOf(r))+'</td><td>'+pn2+'</td>'
       +'<td onclick="event.stopPropagation()">'
-      +'<button class="btn ghost sm" onclick="obLoad(\''+r.id+'\');obDoPrint()">打印</button> '
+      +(r.pair==='neg'?'<button class="btn ghost sm" onclick="obPrintById(\''+r.id+'\')">打印</button> '
+                      :'<button class="btn ghost sm" onclick="obLoad(\''+r.id+'\');obDoPrint()">打印</button> ')
       +'<button class="btn ghost sm" onclick="obExportExcelById(\''+r.id+'\')">导出</button> '
-      +'<button class="btn ghost sm" onclick="obLoad(\''+r.id+'\')">编辑</button> '
+      +(r.pair==='neg'?'':'<button class="btn ghost sm" onclick="obLoad(\''+r.id+'\')">编辑</button> ')
       +'<button class="btn ghost sm" onclick="obDelRec(\''+r.id+'\')">删除</button></td></tr>';
   }
   h+='</tbody></table></div></div></div></div>';
@@ -2551,6 +2552,7 @@ function obRowAdd(){OB.rows.push(obRowBlank());render();}
 function obRowDel(i){OB.rows.splice(i,1);if(!OB.rows.length)OB.rows.push(obRowBlank());render();}
 /* ---- 保存 / 单据操作 ---- */
 function obSaveRec(silent){
+  if(OB&&OB.pair==='neg')return true;   /* 负数发票全自动生成，没有可手工编辑/保存的位置 */
   var rows=(OB.rows||[]).filter(function(x){return x&&x.name;});
   if(!OB.custName&&!silent){alert('请填写收货单位');return false;}
   if(!rows.length&&!silent){alert('请至少填写一行产品（药品名称）');return false;}
@@ -2559,8 +2561,10 @@ function obSaveRec(silent){
   if(OB.id){for(var i=0;i<db.outbounds.length;i++)if(db.outbounds[i].id===OB.id)rec=db.outbounds[i];}
   if(!rec){OB.id=uid();rec={id:OB.id};db.outbounds.push(rec);}
   for(var k in OB)if(OB.hasOwnProperty(k))rec[k]=OB[k];
-  if(!silent&&rec.srcNo)rec.obManual=true;   /* 手动保存过的自动单：标记后不再被销售订单重存覆盖 */
-  touch(rec);save();
+  if(!silent&&rec.srcNo&&rec.pair!=='neg')rec.obManual=true;   /* 手动保存过的自动单：标记后不再被销售订单重存覆盖 */
+  touch(rec);
+  if(rec.pair!=='neg')obSyncNegFromPos(rec);   /* 正单单价手工改过后，配对负数发票单价跟着取负 */
+  save();
   if(!silent){alert('出库单已保存（单号 '+OB.no+'）');render();}
   return true;
 }
@@ -2572,6 +2576,7 @@ function obLoad(id){
   var r=null;
   for(var i=0;i<db.outbounds.length;i++)if(db.outbounds[i].id===id)r=db.outbounds[i];
   if(!r)return;
+  if(r.pair==='neg')return;   /* 负数发票全自动，没有可编辑的位置 */
   OB=JSON.parse(JSON.stringify(r));
   OB_PREV_ID='';   /* 编辑/打印加载后预览跟随编辑中单据 */
   obSyncCustFields(OB);   /* 打开时按客户档案补齐生成后才补录的收货地址 */
@@ -2612,6 +2617,14 @@ function obDoPrint(){
   var pa=document.getElementById('printArea');
   if(!pa){pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa);}
   pa.innerHTML=obPagesHTML(OB);
+  setTimeout(function(){window.print();},60);
+}
+/* 列表直接打印指定单据（负数发票不进入编辑区，仍一次输出正/负两页） */
+function obPrintById(id){
+  var r=obFindRec(id);if(!r)return;
+  var pa=document.getElementById('printArea');
+  if(!pa){pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa);}
+  pa.innerHTML=obPagesHTML(r);
   setTimeout(function(){window.print();},60);
 }
 /* ---- 销售订单保存/导入后自动生成出库单明细（同订单号唯一一张，重复保存只更新不重开） ---- */
@@ -2771,7 +2784,8 @@ function obAutoFromOrders(orderNo){
   /* 用户手动编辑过的自动单：不再整单跳过，改为按订单增量同步对应行（手工新增行/金额保留） */
   if(rec.obManual){obSyncAutoHead(rec,o1,cust);obSyncAutoRows(rec,rows);}
   else obFillAuto(rec,o1,cust,rows);
-  /* ---- 负数出库单（差价）：带赠品订单自动生成，单号顺延；数量=赠品数负值，名称加（差价）；
+  /* ---- 负数出库单（负数发票/差价）：带赠品订单自动生成，单号顺延；数量=赠品数（正数），
+         单价=正数出库单对应单价的负数，金额自动结算，名称加（差价）；
          正数+负数两张总金额=销售订单金额。订单删掉赠品后负数单同步清掉 ---- */
   var hasGift=false;for(var gp in giftQty)if(giftQty[gp]>0)hasGift=true;
   var neg=null;
@@ -2783,11 +2797,15 @@ function obAutoFromOrders(orderNo){
       if(!(giftQty[pid]>0))continue;
       var nr=JSON.parse(JSON.stringify(giftTpl[pid]));
       nr.name=(nr.name||'')+'（差价）';
-      nr.qty=-giftQty[pid];
+      nr.qty=giftQty[pid];                       /* 数量为正数 */
+      var pv=obPosPriceOf(rec,pid,nr.name);
+      nr.price=pv?(-Math.abs(pv)):'';            /* 单价=正数出库单对应单价的负数 */
+      delete nr.amt;                             /* 金额自动结算 */
       nrs.push(nr);
     }
     if(neg.obManual){obSyncAutoHead(neg,o1,cust);obSyncAutoRows(neg,nrs,true);}
     else obFillAuto(neg,o1,cust,nrs);
+    obSyncNegFromPos(rec);   /* 正单手工改过单价时负数发票单价同步取负；金额恒自动结算 */
   }else if(neg&&!neg.obManual&&!manualDiff){   /* 订单删掉赠品：手动编辑过的负单不自动删，避免丢人工数据 */
     markDel(neg.id);
     db.outbounds=db.outbounds.filter(function(x4){return x4.id!==neg.id;});
@@ -2833,6 +2851,20 @@ function giftPolicyHeal(){
 /* 云端合并 / 页面自检后：把已生成但没跟上订单修改的自动出库单补齐（幂等，无变化不打戳） */
 function obAutoHeal(){
   var list=(db.outbounds||[]).slice(),seen={},changed=false;
+  /* 历史负数发票口径迁移（幂等）：数量负→正、单价正→负、金额改为自动结算 */
+  for(var mi=0;mi<list.length;mi++){
+    var mr=list[mi];if(!mr||mr.pair!=='neg')continue;
+    var mb=JSON.stringify(mr),mrows=mr.rows||[];
+    for(var mj=0;mj<mrows.length;mj++){
+      var mrow=mrows[mj];if(!mrow)continue;
+      var mpv=obPosPriceOf(obPairOf(mr),mrow.pid,mrow.name);
+      if(!mpv&&!Number(mrow.price))continue;   /* 取不到正单单价且本行无价：保持原样，避免金额归零 */
+      if(Number(mrow.qty)<0)mrow.qty=Math.abs(Number(mrow.qty));
+      mrow.price=mpv?(-Math.abs(mpv)):(-Math.abs(Number(mrow.price)));
+      delete mrow.amt;
+    }
+    if(JSON.stringify(mr)!==mb){touch(mr);changed=true;}
+  }
   for(var i=0;i<list.length;i++){
     var r=list[i];if(!r||!r.srcNo||seen[r.srcNo])continue;seen[r.srcNo]=1;
     var before=JSON.stringify(r);
@@ -2876,6 +2908,35 @@ function obPairOf(r){   /* 同一订单的正/负配对单 */
     if(x.srcNo===r.srcNo&&(x.pair||'pos')===want)return x;
   }
   return null;
+}
+/* 正数出库单里同产品的单价：负数发票单价取它的负值。先按 pid 精确匹配，再按产品名兜底 */
+function obPosPriceOf(rec,pid,name){
+  var base=String(name||'').replace('（差价）',''),rows=(rec&&rec.rows)||[],i,p;
+  for(i=0;i<rows.length;i++){
+    p=rows[i];if(!p||String(p.name||'').indexOf('（差价）')>=0)continue;
+    if(pid&&p.pid===pid&&Number(p.price))return Number(p.price);
+  }
+  for(i=0;i<rows.length;i++){
+    p=rows[i];if(!p||String(p.name||'').indexOf('（差价）')>=0)continue;
+    if(base&&String(p.name||'')===base&&Number(p.price))return Number(p.price);
+  }
+  return 0;
+}
+/* 负数发票全自动：数量为正数、单价=正单对应单价的负数、金额=数量×单价自动结算，不开放手工编辑 */
+function obSyncNegFromPos(pos){
+  var neg=obPairOf(pos);
+  if(!neg||neg.pair!=='neg')return false;
+  var __b=JSON.stringify(neg),rows=neg.rows||[];
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i];if(!r||String(r.name||'').indexOf('（差价）')<0)continue;
+    if(Number(r.qty)<0)r.qty=Math.abs(Number(r.qty));   /* 历史负数量迁移为正数 */
+    var pv=obPosPriceOf(pos,r.pid,r.name);
+    if(!pv&&!Number(r.price))continue;                   /* 取不到正单单价且本行无价：不清除金额，避免归零 */
+    r.price=pv?(-Math.abs(pv)):(-Math.abs(Number(r.price)));   /* 单价恒为负数 */
+    delete r.amt;                                        /* 金额自动结算，不保留手工金额 */
+  }
+  if(JSON.stringify(neg)!==__b){touch(neg);return true;}
+  return false;
 }
 /* ---- 导出 Excel（.xlsx 原生可编辑）：细边框 + 可调列宽 ----
    旧版把 HTML 伪装成 .xls，Excel/WPS 以「网页/只读」方式打开，单元格不可编辑、列宽不能拖；
