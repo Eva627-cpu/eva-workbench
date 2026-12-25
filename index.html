@@ -1000,7 +1000,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261225a',_verChecking=false;
+var APP_VER='20261225b',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -2298,13 +2298,17 @@ function obPairPageCount(r){
   for(var k=0;k<recs.length;k++)n+=Math.max(1,Math.ceil((recs[k].rows||[]).filter(function(x){return x&&x.name;}).length/OB_PPAGE));
   return n;
 }
+/* 预览/打印/导出专用：只在深拷贝副本上补齐后补字段，绝不改动已保存数据（含手工保存单） */
+function obViewRec(r){
+  var v=JSON.parse(JSON.stringify(r||{}));
+  obSyncCustFields(v);obSyncProdFields(v.rows||[]);
+  return v;
+}
 /* 页序列：每张单按 OB_PPAGE 拆页，页内小计/总计按各自单据算，页码跨单连续 */
 function obPageList(r){
   var recs=obPairRecs(r),pages=[],k,p,i;
   for(k=0;k<recs.length;k++){
-    var rec=recs[k];
-    obSyncCustFields(rec);   /* 收货地址等客户档案后补的信息：预览/打印/导出前自动补齐 */
-    obSyncProdFields(rec.rows||[]);
+    var rec=obViewRec(recs[k]);   /* 格间距/版式调整属显示层，补齐只在副本上做 */
     var rows=(rec.rows||[]).filter(function(x){return x&&x.name;});
     var pn=Math.max(1,Math.ceil(rows.length/OB_PPAGE)),total=obTotalOf(rec);
     for(p=0;p<pn;p++){
@@ -2354,12 +2358,7 @@ function obRowHTML(i,r){
 }
 function renderPrint(box){
   if(!OB)OB=obBlank();
-  obLinkCustIds();   /* 给历史出库单补客户档案关联，之后档案改名/改地址都能同步 */
-  /* 历史单（生成时客户档案还没建、地址为空）按档案补齐并持久化到云端；手填值不覆盖 */
-  var _cch=false;
-  for(var _ci=0;_ci<(db.outbounds||[]).length;_ci++)if(obSyncCustFields(db.outbounds[_ci]))_cch=true;
-  if(obSyncCustFields(OB))_cch=true;
-  if(_cch)save();
+  obLinkCustIds();   /* 只补内部关联 id，不改任何显示值；渲染一律只读，不 save、不推送 */
   var st=OB.staff||{};
   var h='';
   /* 编辑卡 */
@@ -2611,7 +2610,7 @@ function obPreviewRow(id,tr){
   if(card&&card.scrollIntoView)card.scrollIntoView({behavior:'smooth',block:'start'});
 }
 function obDoPrint(){
-  if(!obSaveRec(true))return;
+  /* 打印是纯显示动作：不再静默保存编辑区，已保存单据的数据一字不动 */
   var pa=document.getElementById('printArea');
   if(!pa){pa=document.createElement('div');pa.id='printArea';document.body.appendChild(pa);}
   pa.innerHTML=obPagesHTML(OB);
@@ -2641,7 +2640,11 @@ function obRowKey(r){return String(r.pid||'')+'|'+String(r.batchNo||'');}
    只更新订单/产品档案能确定的字段，手工改过的数量、单价、金额一律保留 */
 var OB_ORDER_FIELDS=['pid','name','approveNo','spec','pack','dosage','unit','batchNo','prodDate','expire'];
 function obFixStaleRow(r,w){
-  for(var fi=0;fi<OB_ORDER_FIELDS.length;fi++)r[OB_ORDER_FIELDS[fi]]=w[OB_ORDER_FIELDS[fi]];
+  for(var fi=0;fi<OB_ORDER_FIELDS.length;fi++){
+    var f=OB_ORDER_FIELDS[fi],v=w[f];
+    if(v===''||v===undefined||v===null)continue;   /* 订单侧空值不清空出库单已保存的值 */
+    r[f]=v;
+  }
 }
 /* 是否可判定为「订单自动生成的旧行」：带 auto 标记 / 命中上次行快照 / 数量单价与订单当前行完全一致 */
 function obStaleLooksAuto(r,w,snap){
@@ -2687,7 +2690,12 @@ function obSyncAutoRows(rec,rows,negMode){
       if(stale)obFixStaleRow(m,w);
       else{
         var amt=m.amt,oldV=vals[obRowKey(m)]||{},mq=m.qty,mp=m.price;
-        for(var f in w)if(w.hasOwnProperty(f))m[f]=w[f];
+        for(var f in w)if(w.hasOwnProperty(f)){
+          var wv=w[f];
+          /* 订单侧空值不覆盖已保存的非空值（尤其生产日期/有效期由库存带出后被清空） */
+          if((wv===''||wv===undefined||wv===null)&&String(m[f]||'')!=='')continue;
+          m[f]=wv;
+        }
         /* 与上次订单期望值一致 = 未手工改过，跟随订单；不一致 = 手工改过，保留手工值 */
         if(oldV.qty!==undefined&&String(mq||'')!==String(oldV.qty||''))m.qty=mq;
         if(oldV.price!==undefined&&String(mp||'')!==String(oldV.price||''))m.price=mp;
@@ -3036,12 +3044,12 @@ function obXlsxPage(r,rows,pi,pn,sub,total,base,gpi,gpn){
 }
 /* 单张纸（一页 18 行）→ 一个 worksheet：每页独立 sheet，打印标准内置，导出后无需手动调节 */
 function obXlsxSheetXML(rec,pi,pn,gpi,gpn){
-  obSyncCustFields(rec);obSyncProdFields(rec.rows||[]);
-  var rows=(rec.rows||[]).filter(function(x){return x&&x.name;});
+  var v=obViewRec(rec);   /* 导出同样只读：补齐只在副本上做，不写回已保存单据 */
+  var rows=(v.rows||[]).filter(function(x){return x&&x.name;});
   pi=pi||0;pn=pn||Math.max(1,Math.ceil(rows.length/OB_PPAGE));
-  var total=obTotalOf(rec),sub=0;
+  var total=obTotalOf(v),sub=0;
   for(var i=pi*OB_PPAGE;i<Math.min((pi+1)*OB_PPAGE,rows.length);i++)sub+=obAmtOf(rows[i]);
-  var pg=obXlsxPage(rec,rows,pi,pn,Math.round(sub*1000)/1000,total,0,gpi,gpn);
+  var pg=obXlsxPage(v,rows,pi,pn,Math.round(sub*1000)/1000,total,0,gpi,gpn);
   var all=pg.rows,H=pg.heights,merges=pg.merges;
   var xml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     +'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
