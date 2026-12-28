@@ -356,7 +356,7 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .mcal-g .wd:nth-child(3){background:#fff0c4}
 .mcal-g .wd:nth-child(4){background:#e2e6f5}
 .mcal-g .wd:nth-child(5){background:#f7e2c8}
-.mcal-g .dd{padding:4.5px 0;border-radius:6px;color:#3a3a3c;position:relative}
+.mcal-g .dd{padding:3px 0 13px;min-height:30px;border-radius:6px;color:#3a3a3c;position:relative}
 .mcal-g .dd.sun .dd-n{color:#c0392b}
 .mcal-g .dd.sat .dd-n{color:#d9718c}
 .mcal-g .dd-n{font-weight:700}
@@ -410,12 +410,18 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .bb-d.on .bb-ch{width:44px;height:44px;animation-duration:2s}
 .bb-dow{display:block;font-size:10px;font-weight:700;color:#7a5a12;margin-top:2px}
 .bb-t{display:block;font-size:9.5px;color:var(--sub);line-height:1.2;word-break:break-all}
-.bb-mark,.wsch-mark,.dd-mark{font-style:normal;font-weight:700;text-align:center;border-radius:50%;border:1.4px solid;background:#fff}
-.bb-mark{position:absolute;right:2px;top:2px;width:14px;height:14px;line-height:12px;font-size:9px}
-.bb-mark.rest,.wsch-mark.rest,.dd-mark.rest{color:#c0392b;border-color:#c0392b}
-.bb-mark.work,.wsch-mark.work,.dd-mark.work{color:#2b7fb8;border-color:#2b7fb8}
-.wsch-mark{display:inline-block;width:15px;height:15px;line-height:13px;font-size:9px;margin-top:2px}
-.dd-mark{position:absolute;right:2px;bottom:1px;width:14px;height:14px;line-height:12px;font-size:9px}
+/* 日历卡通字样：法定公休「休」小方戳 + 节日/节气圆体小字牌（不再按周六周日标「班」「休」） */
+.dd-off{position:absolute;right:0;top:0;display:block;width:12px;height:12px;line-height:10px;text-align:center;
+ font-size:8.5px;font-weight:800;font-style:normal;color:#b8402f;background:#ffe2db;border:1.2px solid #d98b7f;
+ border-radius:4px;transform:rotate(8deg);font-family:"Yuanti SC","YouYuan","PingFang SC",sans-serif;z-index:2}
+.dd-lab{position:absolute;left:50%;bottom:0;transform:translateX(-50%) rotate(-3deg);display:block;white-space:nowrap;
+ max-width:100%;overflow:hidden;padding:0 3px;border-radius:6px;border:1.2px solid;font-size:8.5px;font-weight:800;
+ line-height:1.25;font-style:normal;letter-spacing:-.3px;font-family:"Yuanti SC","YouYuan","PingFang SC",sans-serif;z-index:2}
+.dd-lab.hol{background:#ffe2db;border-color:#d98b7f;color:#b8402f}
+.dd-lab.jq{background:#e4f2d8;border-color:#93b87a;color:#4c7a35}
+.logo-dog{display:inline-flex;width:28px;height:28px;vertical-align:-7px;margin-right:6px;animation:bb-float 3.2s ease-in-out infinite}
+.logo-dog svg{width:100%;height:100%;display:block}
+.bb-today .dd-lab{bottom:-2px}
 .bb-d.on .bb-t{color:#7a5a12;font-weight:700}
 /* 日历当天：不显示日期数字，用当天星期对应的线条小狗动态 + 电量，带动画 */
 .mcal-g .dd.tdy{background:#fff1c9;border:2px solid #e8b93a;border-radius:10px;box-shadow:0 2px 8px rgba(242,193,78,.45);overflow:visible;z-index:2}
@@ -445,8 +451,8 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
   .bb-ch{width:32px;height:32px}
   .bb-d.on .bb-ch{width:36px;height:36px}
   .bb-bat i{width:18px}
-  .dd-mark{width:11px;height:11px;line-height:9.5px;font-size:8px;right:1px;bottom:0}
-  .bb-mark{width:12px;height:12px;line-height:10px;font-size:8px}
+  .dd-off{width:10px;height:10px;line-height:8px;font-size:7.5px}
+  .dd-lab{font-size:7.5px;padding:0 2px;border-width:1px}
 }
 /* 窄屏（含小桌面）OEM 与月度回款回到上下两行，避免表格被挤到大幅横滑 */
 @media(max-width:1200px){.dash-g2-mid{grid-template-columns:minmax(0,1fr)}}
@@ -763,6 +769,83 @@ body[data-mod="doc"] #content{padding-bottom:82px}
   .ob-page:last-child{page-break-after:auto}
   .ob-prev{overflow:visible!important}
 }
+
+/* ================= 全站线条小狗风格（参考《线条小狗计划日历》PDF） =================
+   米黄纸底 + 深棕手绘描边 + 马卡龙浅色 + 圆体卡通字；仅作用于屏幕，@media print 完全不受影响 */
+@media screen{
+ :root{--bg:#fbf6ea;--card:#fffdf7;--line:#e7dcc6;--txt:#4a4036;--sub:#8a7c68;--red:#e0564a;
+   --r:18px;--shadow:3px 3px 0 rgba(74,64,54,.07),0 10px 26px rgba(120,96,66,.11)}
+ body{font-family:"Yuanti SC","YouYuan","PingFang SC","Microsoft YaHei",sans-serif;color:#4a4036;
+   background:#fbf6ea;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 31px,rgba(150,185,120,.07) 31px,rgba(150,185,120,.07) 32px);
+   background-attachment:fixed}
+ body[data-mod="dash"]{--accent:#e8a45c;--accent-d:#6b543c;--accent-b:#8a6a45;--accent-b2:#6f5436;--accent-soft:#fff4e2;--accent-hv:#ffe8c9;--accent-g1:#f7d9ae;--accent-g2:#edba7d}
+ body[data-mod="cust"]{--accent:#a894d8;--accent-d:#6b543c;--accent-b:#8a6a45;--accent-b2:#6f5436;--accent-soft:#f7f2ff;--accent-hv:#ece4fb;--accent-g1:#ded2f5;--accent-g2:#c6b4ec}
+ body[data-mod="prod"]{--accent:#e58a94;--accent-d:#6b543c;--accent-b:#8a6a45;--accent-b2:#6f5436;--accent-soft:#fff0f1;--accent-hv:#ffe0e2;--accent-g1:#f8ced3;--accent-g2:#f0aab2}
+ body[data-mod="prodo"]{--accent:#b79ad8;--accent-d:#6b543c;--accent-b:#8a6a45;--accent-b2:#6f5436;--accent-soft:#f9f3ff;--accent-hv:#f0e5fc;--accent-g1:#e2d0f5;--accent-g2:#cdb4ec}
+ body[data-mod="stock"]{--accent:#83bf7f;--accent-d:#6b543c;--accent-b:#8a6a45;--accent-b2:#6f5436;--accent-soft:#f1faee;--accent-hv:#ddf2d6;--accent-g1:#cfe9c3;--accent-g2:#a9d69b}
+ body[data-mod="order"]{--accent:#e9ad3c;--accent-d:#6b543c;--accent-b:#8a6a45;--accent-b2:#6f5436;--accent-soft:#fff8e3;--accent-hv:#ffedc4;--accent-g1:#f9e1a8;--accent-g2:#f0c76f}
+ body[data-mod="ship"]{--accent:#6fb8d6;--accent-d:#6b543c;--accent-b:#8a6a45;--accent-b2:#6f5436;--accent-soft:#eef8fd;--accent-hv:#d9effa;--accent-g1:#c3e4f3;--accent-g2:#96cfe8}
+ body[data-mod="pay"]{--accent:#6fc0ae;--accent-d:#6b543c;--accent-b:#8a6a45;--accent-b2:#6f5436;--accent-soft:#effaf5;--accent-hv:#d6f2e9;--accent-g1:#bde8dc;--accent-g2:#8bd4c0}
+ body[data-mod="dev"]{--accent:#c39a6b;--accent-d:#6b543c;--accent-b:#8a6a45;--accent-b2:#6f5436;--accent-soft:#fdf5ec;--accent-hv:#f6e7d5;--accent-g1:#ecd7ba;--accent-g2:#dcbb92}
+ body[data-mod="log"]{--accent:#a9a196;--accent-d:#6b543c;--accent-b:#8a6a45;--accent-b2:#6f5436;--accent-soft:#f8f6f1;--accent-hv:#ece8e0;--accent-g1:#ded8cc;--accent-g2:#c9c1b2}
+ body[data-mod="doc"]{--accent:#6fbcc9;--accent-d:#6b543c;--accent-b:#8a6a45;--accent-b2:#6f5436;--accent-soft:#eefafb;--accent-hv:#d6f0f3;--accent-g1:#bde6ec;--accent-g2:#8fd0da}
+ body[data-mod="set"]{--accent:#948c80;--accent-d:#6b543c;--accent-b:#8a6a45;--accent-b2:#6f5436;--accent-soft:#f7f4ee;--accent-hv:#ebe5db;--accent-g1:#d8d0c2;--accent-g2:#c1b6a4}
+ .sidebar{background:linear-gradient(180deg,#fff2d6 0%,#fffdf7 72%);border-right:2px solid #4a4036;color:#4a4036}
+ .sidebar .logo{color:#6b543c;border-bottom:2px dashed #d9c9a9;font-family:"Yuanti SC","YouYuan","PingFang SC",sans-serif}
+ .sidebar .logo small{color:#9a8a6d}
+ .sidebar .foot{border-top:2px dashed #d9c9a9}
+ .nav a{color:#5b4632;border:1.6px solid transparent}
+ .nav a:hover{background:#fff3d8;color:#4a4036}
+ .nav a.active{background:#8a6a45;border-color:#4a4036;color:#fff;box-shadow:2px 2px 0 #e3d0aa}
+ .topbar{background:#fffdf7;border-bottom:2px solid #4a4036}
+ .topbar h2{color:#5b4632;font-family:"Yuanti SC","YouYuan","PingFang SC",sans-serif}
+ .topbar h2::before{width:11px;height:11px;border:1.6px solid #4a4036;background:#f7d9ae;border-radius:50% 50% 45% 45%}
+ .topbar .date{color:#9a8a6d}
+ .card{border:2px solid #4a4036;border-radius:18px;box-shadow:4px 4px 0 #e8d9bb;background:#fffdf7}
+ .card.c-combo,.card.c-prod,.card.c-pw,.card.c-pol,.card.c-con,.card.c-pay{border-color:#4a4036}
+ .card .card-hd{background:linear-gradient(90deg,var(--accent-g1) 0%,var(--accent-soft) 60%,#fffdf7 100%);border-bottom:2px solid #4a4036;border-radius:16px 16px 0 0}
+ .card .card-hd h3{color:#5b4632;font-family:"Yuanti SC","YouYuan","PingFang SC",sans-serif}
+ .card .card-bd{background:#fffdf7}
+ .btn{border:1.6px solid #4a4036;border-radius:999px;background:#fffdf7;color:#5b4632;font-weight:600;box-shadow:1px 1px 0 #e8d9bb}
+ .btn:hover{border-color:#8a6a45;color:#5b4632}
+ .btn.sm{border-radius:999px}
+ .btn.pri{background:#8a6a45;border-color:#4a4036;color:#fff;box-shadow:2px 2px 0 #d9c9a9}
+ .btn.pri:hover{background:#8a6a45;color:#fff}
+ .btn.ghost{background:#fffdf7;border-color:#d9c9a9;color:#6b543c}
+ .btn.ghost:hover{background:#fff3d8;color:#5b4632}
+ .btn.op{background:var(--accent-soft);border-color:var(--accent-g1);color:#6b543c}
+ .btn.op:hover{background:var(--accent-hv);border-color:#8a6a45;color:#5b4632}
+ .tabs span{background:#fffdf7;border:1.6px solid #d9c9a9;color:#6b543c}
+ .tabs span.on,.tabs span:hover{background:#8a6a45;border-color:#4a4036;color:#fff}
+ .tag{border-radius:999px}
+ .tag.c1{background:var(--accent-soft);color:#6b543c}
+ .tag.ev{background:#eef0ff;color:#4b52c9}
+ th{background:var(--accent-g1);color:#5b4632;border-bottom:2px solid #4a4036}
+ tbody tr td{background:#fffdf7;border-bottom:1px dashed #eadfc8}
+ tbody tr.z2 td{background:var(--accent-soft)}
+ tr:hover td,tbody tr.z2:hover td{background:var(--accent-hv)}
+ tfoot td{background:#fffdf7}
+ .tbl-scroll td.stk{background:#fffdf7}
+ .tbl-scroll tr.z2 td.stk{background:var(--accent-soft)}
+ .tbl-scroll tbody tr:hover td.stk,.tbl-scroll tbody tr.z2:hover td.stk{background:var(--accent-hv)}
+ .sec-title{color:#8a7c68;font-family:"Yuanti SC","YouYuan","PingFang SC",sans-serif}
+ .bar-row .bt{background:var(--accent-soft);border:1.4px solid #d9c9a9}
+ .bar-row .bf{background:linear-gradient(90deg,var(--accent-g2),var(--accent))}
+ .fitem input,.fitem select,.fitem textarea{border:1.6px solid #d9c9a9;background:#fffdf7;border-radius:12px}
+ .fitem input:focus,.fitem select:focus,.fitem textarea:focus{border-color:#8a6a45;background:#fff}
+ .fgroup{background:var(--accent-soft);color:#6b543c;border:1.6px dashed #d9c9a9}
+ .flt.on{background:#8a6a45;color:#fff}
+ .flt-pop{border:1.6px solid #4a4036}
+ .mask{background:rgba(74,64,54,.28)}
+ .modal{background:#fffdf7;border:2px solid #4a4036;box-shadow:6px 6px 0 #e3d0aa}
+ .modal .m-hd{background:var(--accent-soft);border-bottom:2px solid #4a4036}
+ .modal .m-hd h3{color:#5b4632;font-family:"Yuanti SC","YouYuan","PingFang SC",sans-serif}
+ .modal .m-ft{border-top:2px dashed #d9c9a9}
+ .mcal-g .wd{border:1.6px solid rgba(74,64,54,.30);font-family:"Yuanti SC","YouYuan","PingFang SC",sans-serif}
+ .combo-cal .mcal-title,.mcal-title{font-family:"Yuanti SC","YouYuan","PingFang SC",sans-serif}
+ /* 出库单预览保持白纸黑字，皮肤不上纸 */
+ .ob-prev tbody tr td,.ob-prev tbody tr.z2 td,#wdBody .ob-page tbody tr td{background:transparent;border-bottom-color:#000}
+}
 </style>
 <!-- Excel 解析库：只在导入/导出时用到，async 异步加载，避免首屏被 CDN 拖慢 -->
 <script async src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.async=1;s.src='https://cdn.bootcdn.net/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';document.head.appendChild(s);"></script>
@@ -770,7 +853,7 @@ body[data-mod="doc"] #content{padding-bottom:82px}
 <body>
 <div class="app">
   <div class="sidebar">
-    <div class="logo">Eva工作台<small>医药销售数据管理 · 多设备同步</small></div>
+    <div class="logo"><span class="logo-dog"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M11 24 Q7 20 11 16 Q9 10 16 10 Q19 5 24 8 Q29 5 33 10 Q40 10 39 16 Q43 20 39 25 Q40 31 34 32 Q29 35 24 32 Q18 35 13 31 Z" fill="#fff" stroke="#4a4036" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 21 Q20 19 23 21 M26 21 Q29 19 32 21" fill="none" stroke="#4a4036" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="24.5" cy="25" rx="2.1" ry="1.6" fill="#4a4036"/><circle cx="14.5" cy="26" r="2.4" fill="#f7b6c2" opacity=".75"/><circle cx="34.5" cy="26" r="2.4" fill="#f7b6c2" opacity=".75"/></svg></span>Eva工作台<small>医药销售数据管理 · 多设备同步</small></div>
     <div class="nav" id="nav"></div>
     <div class="foot" id="cloudTip">云同步：连接中…</div>
   </div>
@@ -1072,7 +1155,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261228d',_verChecking=false;
+var APP_VER='20261228e',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -3601,12 +3684,11 @@ function bbCharSVG(i){
 function bbWeekHTML(){
  var nowDow=(new Date().getDay()+6)%7,DN='一二三四五六日',h='';
  for(var i=0;i<7;i++){
-  var m=bbMood(i),c=bbBatColor(m.pct),rest=i===6,work=i===5;
-  h+='<span class="bb-d'+(i===nowDow?' on':'')+'" title="周'+DN.charAt(i)+' · 电量 '+m.pct+'% · 线条小狗·'+m.ch+' · '+m.txt+(rest?' · 单休':'')+'">'
+  var m=bbMood(i),c=bbBatColor(m.pct);
+  h+='<span class="bb-d'+(i===nowDow?' on':'')+'" title="周'+DN.charAt(i)+' · 电量 '+m.pct+'% · 线条小狗·'+m.ch+' · '+m.txt+(i===6?' · 单休':'')+'">'
    +'<span class="bb-bat"><i><b style="width:'+m.pct+'%;background:'+c+'"></b></i></span>'
    +'<span class="bb-pct">'+m.pct+'%</span><span class="bb-ch">'+bbCharSVG(i)+'</span>'
-   +'<span class="bb-dow">周'+DN.charAt(i)+'</span><span class="bb-t">'+m.txt+'</span>'
-   +(rest?'<span class="bb-mark rest">休</span>':(work?'<span class="bb-mark work">班</span>':''))+'</span>';
+   +'<span class="bb-dow">周'+DN.charAt(i)+'</span><span class="bb-t">'+m.txt+'</span></span>';
  }
  return '<div class="bb-week">'+h+'</div>';
 }
@@ -3673,12 +3755,41 @@ function dashWeekHTML(a){
     }
     if(its.length>3)th+='<div class="wtodo more">…还有 '+(its.length-3)+' 项</div>';
     rows+='<div class="wsch-row'+(ds===a.td?' today':'')+'"><span class="wsch-day" style="cursor:pointer" onclick="dashDay(\''+ds+'\')" title="点击编辑当日日程">周'+WEEK[i]
-      +'<small>'+p2(dt.getMonth()+1)+'/'+p2(dt.getDate())+'</small>'
-      +(i===6?'<span class="wsch-mark rest">休</span>':(i===5?'<span class="wsch-mark work">班</span>':''))+'</span>'
+      +'<small>'+p2(dt.getMonth()+1)+'/'+p2(dt.getDate())+'</small></span>'
       +'<span class="wsch-main"><span class="wsch-ev">'+evh+'</span>'+th+'</span></div>';
   }
   return '<div class="wsch"><div><div class="tl" style="margin-top:2px">'+rows+'</div>'
     +'<div class="wsch-sum"><span>本周订单 <b>'+sum.o+'</b> 笔</span><span>回款 <b>'+fmtM(sum.p)+'</b> 元</span><span>待办 <b>'+bizN+'</b> 项</span></div></div></div>';
+}
+/* ===== 日历卡通字样：法定公休 + 二十四节气（纯展示，不写库） =====
+   法定公休口径：国务院办公厅《关于 2026 / 2027 年部分节假日安排的通知》放假区间；
+   二十四节气口径：香港天文台 / 节气查询 2026、2027 年公历日期。未收录年份不显示标注，避免自行假设。 */
+var CAL_HOLIDAY={
+ 2026:[['01-01','01-03','元旦'],['02-15','02-23','春节'],['04-04','04-06','清明'],['05-01','05-05','劳动节'],
+       ['06-19','06-21','端午'],['09-25','09-27','中秋'],['10-01','10-07','国庆']],
+ 2027:[['01-01','01-03','元旦'],['02-05','02-13','春节'],['04-03','04-05','清明'],['05-01','05-05','劳动节'],
+       ['06-09','06-09','端午'],['09-15','09-15','中秋'],['10-01','10-07','国庆']]
+};
+var CAL_SOLAR={
+ 2026:{'01-05':'小寒','01-20':'大寒','02-04':'立春','02-18':'雨水','03-05':'惊蛰','03-20':'春分','04-05':'清明','04-20':'谷雨',
+       '05-05':'立夏','05-21':'小满','06-05':'芒种','06-21':'夏至','07-07':'小暑','07-23':'大暑','08-07':'立秋','08-23':'处暑',
+       '09-07':'白露','09-23':'秋分','10-08':'寒露','10-23':'霜降','11-07':'立冬','11-22':'小雪','12-07':'大雪','12-22':'冬至'},
+ 2027:{'01-05':'小寒','01-20':'大寒','02-04':'立春','02-19':'雨水','03-06':'惊蛰','03-21':'春分','04-05':'清明','04-20':'谷雨',
+       '05-06':'立夏','05-21':'小满','06-06':'芒种','06-21':'夏至','07-07':'小暑','07-23':'大暑','08-08':'立秋','08-23':'处暑',
+       '09-08':'白露','09-23':'秋分','10-08':'寒露','10-23':'霜降','11-07':'立冬','11-22':'小雪','12-07':'大雪','12-22':'冬至'}
+};
+/* 返回 {off:法定放假日, name:节日名(仅假期首日), jq:节气名} */
+function calDayInfo(ds){
+ var y=Number(ds.slice(0,4)),md=ds.slice(5),r={off:false,name:'',jq:''},i,hs=CAL_HOLIDAY[y]||[];
+ for(i=0;i<hs.length;i++)if(md>=hs[i][0]&&md<=hs[i][1]){r.off=true;if(md===hs[i][0])r.name=hs[i][2];}
+ r.jq=(CAL_SOLAR[y]||{})[md]||'';
+ if(r.name&&r.name===r.jq)r.jq='';
+ return r;
+}
+/* 卡通字样：右上「休」小方戳（仅法定公休）+ 底部圆体小字牌（节日名 / 节气名） */
+function calDayLabelHTML(i){
+ var t=i.name||i.jq;
+ return (i.off?'<i class="dd-off">休</i>':'')+(t?'<i class="dd-lab '+(i.name?'hol':'jq')+'">'+t+'</i>':'');
 }
 /* 首页迷你日历：可切月、点任意一天打开当日日程编辑窗 */
 var _calShift=0;
@@ -3698,18 +3809,18 @@ function dashMiniCal(a){
   for(i=0;i<fdow;i++)g+='<span class="dd"></span>';
   var dowToday=(new Date().getDay()+6)%7,DN='一二三四五六日',mm=bbMood(dowToday);
   for(var d=1;d<=dim;d++){var ds=y+'-'+p2(m+1)+'-'+p2(d);
-    /* 每周单休：星期日红圈「休」，星期六蓝圈「班」（参考线条小狗日历口径） */
-    var wd=new Date(y,m,d).getDay(),rest=wd===0,work=wd===6;
-    var mk=rest?'<i class="dd-mark rest">休</i>':(work?'<i class="dd-mark work">班</i>':'');
+    /* 日历卡通字样：法定公休（国务院放假安排）+ 二十四节气；普通周六/周日不再标「班」「休」 */
+    var ci=calDayInfo(ds),lab=calDayLabelHTML(ci),wd2=new Date(y,m,d).getDay();
+    var tip=(ci.name?' · '+ci.name+'假期':'')+(ci.off?' · 法定公休':'')+(ci.jq?' · '+ci.jq+'节气':'');
     if(ds===today()){
       /* 当天不显示日期数字，用当天星期对应的线条小狗动态 + 电量表示（任务多则小狗浮动更快） */
       var tn=bbTodayTasks();
-      g+='<span class="dd day tdy bb-today'+(rest?' sun':(work?' sat':''))+' '+(tn?'bb-busy':'bb-done')+'" onclick="dashDay(\''+ds+'\')" title="今天 · 周'+DN.charAt(dowToday)+' · 线条小狗·'+mm.ch+' · 电量 '+mm.pct+'%'+(rest?' · 单休':'')+(tn?' · '+tn+' 项任务进行中':' · 任务已清空')+' · 点击编辑 '+ds+' 的日程">'
+      g+='<span class="dd day tdy bb-today '+(tn?'bb-busy':'bb-done')+'" onclick="dashDay(\''+ds+'\')" title="今天 · 周'+DN.charAt(dowToday)+' · 线条小狗·'+mm.ch+' · 电量 '+mm.pct+'%'+tip+(tn?' · '+tn+' 项任务进行中':' · 任务已清空')+' · 点击编辑 '+ds+' 的日程">'
         +'<span class="bb-today-ch">'+bbCharSVG(dowToday)+'</span>'
         +'<span class="bb-today-bat"><i style="width:'+mm.pct+'%;background:'+bbBatColor(mm.pct)+'"></i></span>'
-        +mk+'<span class="bb-bubbles"><i></i><i></i><i></i></span></span>';
+        +lab+'<span class="bb-bubbles"><i></i><i></i><i></i></span></span>';
     }
-    else g+='<span class="dd day'+(ev[ds]?' ev':'')+(rest?' sun':(work?' sat':''))+'" onclick="dashDay(\''+ds+'\')" title="点击编辑 '+ds+' 的日程"><b class="dd-n">'+d+'</b>'+mk+'</span>';
+    else g+='<span class="dd day'+(ev[ds]?' ev':'')+(wd2===0?' sun':(wd2===6?' sat':''))+'" onclick="dashDay(\''+ds+'\')" title="'+ds.slice(5).replace('-','月')+'日'+tip+' · 点击编辑当日日程"><b class="dd-n">'+d+'</b>'+lab+'</span>';
   }
   return '<div class="mcal"><div class="mcal-nav"><button class="btn ghost sm" onclick="calShift(-1)">‹</button>'
     +'<b class="mcal-title">'+y+' 年 '+(m+1)+' 月</b><button class="btn ghost sm" onclick="calShift(1)">›</button>'
