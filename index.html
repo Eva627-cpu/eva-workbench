@@ -43,7 +43,6 @@ body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:var(--bg)
 .topbar .date{color:var(--sub);font-size:13px}
 .content{padding:20px 22px;flex:1}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:16px;overflow:hidden}
-.dog-deco{display:none}   /* 线条小狗边框装饰：仅屏幕态生效，打印不出现 */
 .card .card-hd{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .card .card-hd .sp{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
 table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
@@ -633,14 +632,22 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .nav-grp{padding:13px 20px 4px;font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#8e8e93;user-select:none}
 /* 桌面端导航项变多后允许纵向滚动，窗口矮时不会被裁掉 */
 @media(min-width:901px){
-  /* 桌面侧栏紧凑排布：全部模块名一屏显示完，不需要滚动（极端矮窗口才兜底允许滚动） */
-  .nav{overflow-y:auto;display:flex;flex-direction:column;padding:5px 0}
-  .nav a{padding:4px 12px;margin:1px 8px;font-size:13px;line-height:1.35;border-radius:10px;gap:8px;white-space:nowrap}
-  .nav .nav-ic{font-size:15px;width:20px}
-  .nav-grp{padding:5px 16px 1px;font-size:10px;line-height:1.3}
-  .sidebar .logo{padding:9px 14px;font-size:15px}
-  .sidebar .logo small{font-size:10px;margin-top:2px}
-  .sidebar .foot{padding:7px 14px;font-size:10px}
+  /* 桌面侧栏舒展排布：行距放宽、导航项均匀铺满整栏，模块名基本一屏全显（矮窗口才滚动） */
+  .nav{overflow-y:auto;display:flex;flex-direction:column;justify-content:space-evenly;padding:8px 0}
+  .nav a{padding:7px 14px;margin:2px 9px;font-size:13.5px;line-height:1.45;border-radius:12px;gap:9px;white-space:nowrap}
+  .nav .nav-ic{font-size:16px;width:22px}
+  .nav-grp{padding:10px 18px 4px;font-size:11px;line-height:1.4}
+  .sidebar .logo{padding:14px 16px;font-size:16px}
+  .sidebar .logo small{font-size:10.5px;margin-top:3px}
+  .sidebar .foot{padding:10px 16px;font-size:11px}
+}
+/* 矮窗口温和收紧：仍比旧紧凑版宽松，只是少留白、尽量多显示几个模块 */
+@media(min-width:901px) and (max-height:760px){
+  .nav{justify-content:flex-start;padding:6px 0}
+  .nav a{padding:6px 14px;margin:1px 9px;line-height:1.4}
+  .nav-grp{padding:7px 18px 3px}
+  .sidebar .logo{padding:11px 16px}
+  .sidebar .foot{padding:8px 16px}
 }
 .up-zone{border:1.5px dashed var(--accent-g1);border-radius:14px;padding:13px 15px;background:linear-gradient(180deg,rgba(227,240,238,.55),rgba(255,255,255,.72));display:flex;flex-wrap:wrap;gap:9px;align-items:center}
 .up-zone .up-tip{flex:1 1 240px;min-width:170px;color:var(--sub);font-size:12.5px;line-height:1.65}
@@ -855,20 +862,7 @@ body[data-mod="doc"] #content{padding-bottom:82px}
  .combo-cal .mcal-title,.mcal-title{font-family:"Yuanti SC","YouYuan","PingFang SC",sans-serif}
  /* 出库单预览保持白纸黑字，皮肤不上纸 */
  .ob-prev tbody tr td,.ob-prev tbody tr.z2 td,#wdBody .ob-page tbody tr td{background:transparent;border-bottom-color:#000}
- /* 首页每张卡片边框上的线条小狗贴纸：上沿探头 + 下沿爪印/骨头，纯装饰不挡点击 */
- body[data-mod="dash"] .card,body[data-mod="dash"] .dstat{position:relative}
- .dog-deco{display:block;position:absolute;width:38px;height:38px;padding:2px;background:#fffaf0;border:1.8px solid #4a4036;border-radius:50%;box-shadow:1.5px 1.5px 0 #e8d9bb;pointer-events:none;z-index:4;opacity:.95;animation:dog-deco-float 4.2s ease-in-out infinite}
- .dog-deco svg{width:100%;height:100%;display:block}
- .dog-deco.dog-top{top:2px;left:46%;transform:translateX(-50%) rotate(-8deg)}
- .dog-deco.dog-bot{bottom:2px;right:2.5%;width:24px;height:24px;padding:1px;transform:rotate(9deg);animation-delay:-1.7s;opacity:.9}
- @keyframes dog-deco-float{0%,100%{translate:0 0}50%{translate:0 -2px}}
 }
-@media screen and (max-width:900px){
- .dog-deco{width:28px;height:28px;padding:1px;opacity:.88}
- .dog-deco.dog-top{left:52%;top:1px}
- .dog-deco.dog-bot{width:18px;height:18px;right:3%;bottom:1px}
-}
-@media screen and (prefers-reduced-motion:reduce){.dog-deco{animation:none}}
 </style>
 <!-- Excel 解析库：只在导入/导出时用到，async 异步加载，避免首屏被 CDN 拖慢 -->
 <script async src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.async=1;s.src='https://cdn.bootcdn.net/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';document.head.appendChild(s);"></script>
@@ -1178,7 +1172,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261228f',_verChecking=false;
+var APP_VER='20261228g',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -4807,27 +4801,6 @@ function policyAlertHTML(){
   if(act>hits.length)h+='<div class="hint" style="margin-top:8px">其余 '+(act-hits.length)+' 条政策在有效期内，累计未达 '+POLICY_REMIND_PCT+'%、距今结束超过 '+POLICY_REMIND_DAYS+' 天，暂不提醒（点上方任一条可查看全部政策）</div>';
   return h;
 }
-/* 首页卡片边框贴纸：线条小狗（小白/小棕/爪印/骨头/双狗/睡觉），与侧栏小白、日历动态图案同一套粗棕描边风格。
-   纯 DOM 装饰，不写库、不进任何数据快照，只在首页 renderDash 挂载。 */
-var DOG_DECO=[
- '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M11 24 Q7 20 11 16 Q9 10 16 10 Q19 5 24 8 Q29 5 33 10 Q40 10 39 16 Q43 20 39 25 Q40 31 34 32 Q29 35 24 32 Q18 35 13 31 Z" fill="#fffdf7" stroke="#4a4036" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 21 Q20 19 23 21 M26 21 Q29 19 32 21" fill="none" stroke="#4a4036" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="24.5" cy="25" rx="2.1" ry="1.6" fill="#4a4036"/><circle cx="14.5" cy="26" r="2.4" fill="#f7b6c2" opacity=".8"/><circle cx="34.5" cy="26" r="2.4" fill="#f7b6c2" opacity=".8"/></svg>',
- '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M9 22 Q6 14 13 11 L17 5 L21 12 Q24 10 27 12 L31 5 L35 11 Q42 14 39 22 Q40 31 33 34 Q24 38 15 34 Q8 31 9 22 Z" fill="#d9a066" stroke="#4a4036" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 22 Q20 20 23 22 M26 22 Q29 20 32 22" fill="none" stroke="#4a4036" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="24.5" cy="26" rx="2.2" ry="1.7" fill="#4a4036"/><path d="M14 36 Q24 41 34 36" fill="none" stroke="#d9485c" stroke-width="3" stroke-linecap="round"/><circle cx="14" cy="27" r="2.2" fill="#f7b6c2" opacity=".75"/></svg>',
- '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><ellipse cx="12" cy="19" rx="4.1" ry="5.4" transform="rotate(-18 12 19)" fill="#fffdf7" stroke="#4a4036" stroke-width="2.1"/><ellipse cx="22" cy="13" rx="4.1" ry="5.6" fill="#fffdf7" stroke="#4a4036" stroke-width="2.1"/><ellipse cx="32" cy="13" rx="4.1" ry="5.6" fill="#fffdf7" stroke="#4a4036" stroke-width="2.1"/><ellipse cx="40" cy="22" rx="4" ry="5.2" transform="rotate(20 40 22)" fill="#fffdf7" stroke="#4a4036" stroke-width="2.1"/><path d="M24 24 Q12 23 11 32 Q10 41 24 40 Q38 41 37 32 Q36 23 24 24 Z" fill="#fbe0e6" stroke="#4a4036" stroke-width="2.2" stroke-linejoin="round"/></svg>',
- '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M24 11 C21 6 14 7 14 12 C14 16 20 19 24 23 C28 19 34 16 34 12 C34 7 27 6 24 11 Z" fill="#f7b6c2" stroke="#4a4036" stroke-width="1.9" stroke-linejoin="round"/><path d="M11 29 Q5 24 8 20 Q12 17 15 22 L33 22 Q36 17 40 20 Q43 24 37 29 Q43 34 40 38 Q36 41 33 36 L15 36 Q12 41 8 38 Q5 34 11 29 Z" fill="#fffdf7" stroke="#4a4036" stroke-width="2.2" stroke-linejoin="round"/></svg>',
- '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M4 27 Q1 19 7 16 Q6 10 13 11 Q17 7 21 11 Q26 9 29 14 Q35 15 34 22 Q36 29 29 31 Q22 34 15 31 Q8 32 4 27 Z" fill="#fffdf7" stroke="#4a4036" stroke-width="2" stroke-linejoin="round"/><path d="M9 22 Q12 20 15 22 M19 22 Q22 20 25 22" fill="none" stroke="#4a4036" stroke-width="1.9" stroke-linecap="round"/><ellipse cx="17" cy="26" rx="1.9" ry="1.4" fill="#4a4036"/><path d="M26 32 Q29 25 35 25 Q41 24 43 30 Q46 37 40 40 Q33 42 29 38 Q26 36 26 32 Z" fill="#d9a066" stroke="#4a4036" stroke-width="2" stroke-linejoin="round"/><path d="M33 31 Q35 29 37 31 M40 31 Q42 29 44 31" fill="none" stroke="#4a4036" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="38.5" cy="34" rx="1.8" ry="1.3" fill="#4a4036"/></svg>',
- '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M8 26 Q5 19 10 15 Q9 9 16 10 Q20 6 24 9 Q29 6 33 10 Q40 9 39 15 Q43 20 39 26 Q40 33 33 35 Q24 38 15 35 Q8 33 8 26 Z" fill="#fffdf7" stroke="#4a4036" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 23 Q17 26 20 23 M26 23 Q29 26 32 23" fill="none" stroke="#4a4036" stroke-width="2" stroke-linecap="round"/><ellipse cx="23.5" cy="28" rx="2" ry="1.5" fill="#4a4036"/><circle cx="12" cy="28" r="2.2" fill="#f7b6c2" opacity=".75"/><path d="M35 8 h6 l-6 6 h6" fill="none" stroke="#4a4036" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M41 18 h4 l-4 4 h4" fill="none" stroke="#4a4036" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-];
-function dashDogDeco(root){
-  if(!root)return;
-  var cards=root.querySelectorAll('.card,.dstat'),i;
-  for(i=0;i<cards.length;i++){
-    var a=document.createElement('span'),b=document.createElement('span');
-    a.className='dog-deco dog-top';b.className='dog-deco dog-bot';
-    a.innerHTML=DOG_DECO[i%DOG_DECO.length];
-    b.innerHTML=DOG_DECO[(i+3)%DOG_DECO.length];
-    cards[i].appendChild(a);cards[i].appendChild(b);
-  }
-}
 function renderDash(c){
   var m=MODULES[0];
   setPage(m,function(root){
@@ -4877,7 +4850,6 @@ function renderDash(c){
       h+='<div class="card"><div class="card-bd" style="text-align:center"><p style="color:var(--sub);margin-bottom:12px">当前还没有任何数据。请先录入客户和产品，再创建订单。</p><button class="btn pri" onclick="loadDemo()">载入示例数据（了解功能）</button></div></div>';
     }
     root.innerHTML=h;
-    dashDogDeco(root);   /* 卡片边框线条小狗贴纸（纯装饰，不写库） */
   });
 }
 /* 载入示例数据（仅供了解功能）——三重防误伤：
