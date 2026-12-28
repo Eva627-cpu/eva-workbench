@@ -349,8 +349,18 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .mcal{background:#fbf8f2;border:1px solid #f0e7d6;border-radius:14px;padding:12px}
 .mcal-hd{text-align:center;font-weight:800;font-size:13.5px;color:#3a3a3c;margin-bottom:8px}
 .mcal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:11.5px}
-.mcal-g .wd{color:var(--sub);font-weight:600;padding:3px 0}
-.mcal-g .dd{padding:4.5px 0;border-radius:50%;color:#3a3a3c;position:relative}
+.mcal-g .wd{color:#4a4036;font-weight:800;padding:5px 0;border:1.5px solid rgba(74,64,54,.22);border-radius:8px;margin-bottom:3px}
+.mcal-g .wd:nth-child(6),.mcal-g .wd:nth-child(7){background:#f9d6d2;color:#c0392b}
+.mcal-g .wd:nth-child(1){background:#dcefd3}
+.mcal-g .wd:nth-child(2){background:#d6ecf5}
+.mcal-g .wd:nth-child(3){background:#fff0c4}
+.mcal-g .wd:nth-child(4){background:#e2e6f5}
+.mcal-g .wd:nth-child(5){background:#f7e2c8}
+.mcal-g .dd{padding:4.5px 0;border-radius:6px;color:#3a3a3c;position:relative}
+.mcal-g .dd.sun .dd-n{color:#c0392b}
+.mcal-g .dd.sat .dd-n{color:#d9718c}
+.mcal-g .dd-n{font-weight:700}
+.combo-cal .mcal-title{font-size:15px;font-weight:800;color:#4a4036;letter-spacing:.5px}
 .mcal-g .dd.tdy{background:linear-gradient(135deg,#7bc47f,#3a9e5f);color:#fff;font-weight:800}
 .mcal-g .dd.ev::after{content:'';position:absolute;left:50%;bottom:1px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--accent)}
 .mcal-g .dd.day{cursor:pointer;transition:background .15s}
@@ -372,13 +382,13 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .day-biz{background:#faf8f3;border:1px solid #f0ece3;border-radius:10px;padding:10px;margin-bottom:10px}
 .day-add{display:flex;gap:6px;margin-top:8px}
 .day-add input{flex:1}
-/* ===== 合并卡：待办与日程合一（左：日历+比奇堡打工人状态 / 右：添加+清单+周历日程） ===== */
+/* ===== 合并卡：待办与日程合一（左：线条小狗日历+单休状态条 / 右：添加+逾期提醒+周历日程） ===== */
 .card.c-combo{--accent:#d99a10;--accent-d:#7a5a12;--accent-b:#c98b0c;--accent-b2:#a87208;--accent-soft:#fff6df;--accent-hv:#ffedc2;--accent-g1:#f6dca0;--accent-g2:#f2c14e;background:#fffdf8;border-color:#f2e6cd;border-top:3px solid #f2c14e}
 .card.c-combo .card-hd{background:linear-gradient(90deg,#ffefc4 0%,#fff8e8 48%,#fffdf8 100%);border-bottom-color:#f6dca0}
 .card.c-combo .card-hd h3{color:#7a5a12}
 .combo-bd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}   /* 默认 stretch：左右等宽等高 */
 .combo-cal,.combo-sch{min-width:0;display:flex;flex-direction:column;background:#fffaf0;border:1px solid #f6e6c4;border-radius:12px;padding:12px}
-.combo-cal .mcal{width:100%;margin:0 auto;background:#fffdf8;flex:1;display:flex;flex-direction:column}
+.combo-cal .mcal{width:100%;margin:0 auto;flex:1;display:flex;flex-direction:column;background:#fffdf4;border:2px solid #4a4036;border-radius:16px;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 23px,#e2efd3 23px,#e2efd3 24px)}
 .combo-cal .mcal-g{flex:1;align-content:space-evenly}
 .combo-sch .wsch{grid-template-columns:minmax(0,1fr)}
 /* 已过期未办理：提醒放在本周日程上方 */
@@ -386,9 +396,9 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .late-hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;font-weight:700;color:#a8461f}
 .late-sub{font-size:11px;font-weight:400;color:var(--sub)}
 .late-tip .todo-item{font-size:12.5px;padding:5px 2px}
-/* 打工人一周：电量 + 比奇堡人物动画 + 状态文案（周一~周日） */
-.bb-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;margin-top:10px}
-.bb-d{min-width:0;padding:6px 2px 5px;border-radius:10px;border:1px solid transparent}
+/* 打工人一周：电量 + 线条小狗动画 + 状态文案（周一~周日，周日单休） */
+.bb-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;margin-top:10px;background:#fffaf0;border:1px solid #f0e7d6;border-radius:12px;padding:6px 4px}
+.bb-d{min-width:0;padding:6px 2px 5px;border-radius:10px;border:1px solid transparent;position:relative}
 .bb-d.on{background:#fff1c9;border-color:#f2c14e;box-shadow:0 3px 10px rgba(242,193,78,.3)}
 .bb-bat{display:flex;justify-content:center}
 .bb-bat i{display:block;width:22px;height:10px;border:1.5px solid #9a8a68;border-radius:3px;position:relative;background:#fff}
@@ -400,9 +410,15 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
 .bb-d.on .bb-ch{width:44px;height:44px;animation-duration:2s}
 .bb-dow{display:block;font-size:10px;font-weight:700;color:#7a5a12;margin-top:2px}
 .bb-t{display:block;font-size:9.5px;color:var(--sub);line-height:1.2;word-break:break-all}
+.bb-mark,.wsch-mark,.dd-mark{font-style:normal;font-weight:700;text-align:center;border-radius:50%;border:1.4px solid;background:#fff}
+.bb-mark{position:absolute;right:2px;top:2px;width:14px;height:14px;line-height:12px;font-size:9px}
+.bb-mark.rest,.wsch-mark.rest,.dd-mark.rest{color:#c0392b;border-color:#c0392b}
+.bb-mark.work,.wsch-mark.work,.dd-mark.work{color:#2b7fb8;border-color:#2b7fb8}
+.wsch-mark{display:inline-block;width:15px;height:15px;line-height:13px;font-size:9px;margin-top:2px}
+.dd-mark{position:absolute;right:2px;bottom:1px;width:14px;height:14px;line-height:12px;font-size:9px}
 .bb-d.on .bb-t{color:#7a5a12;font-weight:700}
-/* 日历当天：不显示日期数字，用当天星期对应的比奇堡人物 + 电量，带动画 */
-.mcal-g .dd.tdy{background:#fff1c9;border-radius:10px;box-shadow:0 2px 8px rgba(242,193,78,.45);overflow:visible;z-index:2}
+/* 日历当天：不显示日期数字，用当天星期对应的线条小狗动态 + 电量，带动画 */
+.mcal-g .dd.tdy{background:#fff1c9;border:2px solid #e8b93a;border-radius:10px;box-shadow:0 2px 8px rgba(242,193,78,.45);overflow:visible;z-index:2}
 .mcal-g .dd.day.tdy:hover{background:#ffe7a6}
 .bb-today{display:flex;align-items:center;justify-content:center;padding:1px 0!important;min-height:30px;position:relative}
 .bb-today-ch{display:block;width:28px;height:28px;animation:bb-float 2.6s ease-in-out infinite}
@@ -429,6 +445,8 @@ input.chkbox:checked::after{content:'✓';color:#fff;font-size:13px;font-weight:
   .bb-ch{width:32px;height:32px}
   .bb-d.on .bb-ch{width:36px;height:36px}
   .bb-bat i{width:18px}
+  .dd-mark{width:11px;height:11px;line-height:9.5px;font-size:8px;right:1px;bottom:0}
+  .bb-mark{width:12px;height:12px;line-height:10px;font-size:8px}
 }
 /* 窄屏（含小桌面）OEM 与月度回款回到上下两行，避免表格被挤到大幅横滑 */
 @media(max-width:1200px){.dash-g2-mid{grid-template-columns:minmax(0,1fr)}}
@@ -1054,7 +1072,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261228c',_verChecking=false;
+var APP_VER='20261228d',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -3530,63 +3548,69 @@ function dashSchTopHTML(){
   }
   return h;
 }
-/* 比奇堡打工人一周：电量 + 人物 + 状态文案（周一~周日；纯展示不写库，日程里不出现表情） */
+/* 线条小狗打工人一周（每周单休：星期日休息、周六照常上班）
+   口径参考《线条小狗计划日历》：电量 + 小狗动态 + 红圈「休」/蓝圈「班」；纯展示不写库，日程里不出现表情 */
 var BB_MOOD=[
- {pct:30,ch:'蟹老板',txt:'打卡上岗'},
- {pct:50,ch:'海绵宝宝',txt:'努力搬砖'},
- {pct:0, ch:'章鱼哥',txt:'昏昏沉沉'},
- {pct:70,ch:'派大星',txt:'满心期待'},
- {pct:100,ch:'珊迪',txt:'快乐开挂'},
- {pct:85,ch:'小蜗',txt:'躺平回血'},
- {pct:20,ch:'痞老板',txt:'焦虑预热'}
+ {pct:30, ch:'小白',txt:'打卡上岗'},
+ {pct:50, ch:'小棕',txt:'努力搬砖'},
+ {pct:0,  ch:'小白',txt:'昏昏沉沉'},
+ {pct:70, ch:'小棕',txt:'满心期待'},
+ {pct:100,ch:'双狗',txt:'快乐开挂'},
+ {pct:85, ch:'小白',txt:'周六照常'},
+ {pct:100,ch:'双狗',txt:'单休回血'}
 ];
 function bbMood(i){return BB_MOOD[((i%7)+7)%7];}
 function bbBatColor(p){return p<=0?'#d9d2c4':(p<=30?'#e8533f':(p<=60?'#e8b93a':'#5fb46a'));}
-/* 比奇堡人物简笔头像（内联 SVG，7 个角色一一对应周一~周日） */
+/* 线条小狗动态图案：白色卷毛小狗「小白」+ 棕色小狗「小棕」，7 天 7 个动作（内联 SVG 粗线条简笔） */
 function bbCharSVG(i){
+ var S='stroke="#4a4036" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
+ var WH='<path d="M11 24 Q7 20 11 16 Q9 10 16 10 Q19 5 24 8 Q29 5 33 10 Q40 10 39 16 Q43 20 39 25 Q40 31 34 32 Q29 35 24 32 Q18 35 13 31 Z" fill="#fff" '+S+'/>';
+ var BH='<ellipse cx="13" cy="12" rx="5.5" ry="6.5" fill="#d99a5d" '+S+'/><ellipse cx="35" cy="12" rx="5.5" ry="6.5" fill="#d99a5d" '+S+'/>'
+  +'<ellipse cx="24" cy="22" rx="13.5" ry="12.5" fill="#e8b177" '+S+'/>'
+  +'<path d="M13 31 Q24 35 35 31" stroke="#e8533f" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+ var FACE='<circle cx="20" cy="21" r="1.9" fill="#4a4036"/><circle cx="29" cy="21" r="1.9" fill="#4a4036"/>'
+  +'<ellipse cx="24.5" cy="25" rx="2.1" ry="1.6" fill="#4a4036"/><path d="M21 28 Q24.5 31 28 28" fill="none" '+S+'/>';
+ var BLUSH='<circle cx="14.5" cy="26" r="2.4" fill="#f7b6c2" opacity=".75"/><circle cx="34.5" cy="26" r="2.4" fill="#f7b6c2" opacity=".75"/>';
+ var SLEEP='<path d="M17 21 Q20 19 23 21 M26 21 Q29 19 32 21" fill="none" '+S+'/>';
+ var Z='<path d="M35 3 h6 l-6 6 h6" fill="none" stroke="#8a7a5c" stroke-width="2" stroke-linecap="round"/>';
  var A=[
-  /* 蟹老板：红壳、竖眼柄、皱眉（周一心情不好） */
-  '<ellipse cx="24" cy="27" rx="15" ry="12" fill="#e8533f" stroke="#a83224" stroke-width="1.5"/><path d="M11 18 Q24 9 37 18" fill="#f07a5a" stroke="#a83224" stroke-width="1.5"/>'
-  +'<path d="M14 14 L11 8 M34 14 L37 8" stroke="#a83224" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="7" r="3.6" fill="#fff" stroke="#a83224" stroke-width="1.2"/><circle cx="37" cy="7" r="3.6" fill="#fff" stroke="#a83224" stroke-width="1.2"/>'
-  +'<circle cx="11" cy="7" r="1.4" fill="#333"/><circle cx="37" cy="7" r="1.4" fill="#333"/><path d="M18 32 Q24 29 30 32" stroke="#7d2318" stroke-width="2" fill="none" stroke-linecap="round"/>'
-  +'<path d="M9 34 Q3 30 6 25 M39 34 Q45 30 42 25" stroke="#e8533f" stroke-width="4" fill="none" stroke-linecap="round"/>',
-  /* 海绵宝宝：黄方脸、蓝眼、两颗门牙 */
-  '<rect x="10" y="10" width="28" height="28" rx="3" fill="#f7d94a" stroke="#d1ae23" stroke-width="1.5"/><circle cx="15" cy="16" r="1.6" fill="#e2bb2f"/><circle cx="33" cy="15" r="1.3" fill="#e2bb2f"/><circle cx="13" cy="30" r="1.2" fill="#e2bb2f"/>'
-  +'<circle cx="19" cy="22" r="5" fill="#fff" stroke="#c9a625" stroke-width="1.2"/><circle cx="29" cy="22" r="5" fill="#fff" stroke="#c9a625" stroke-width="1.2"/><circle cx="19" cy="22" r="2" fill="#3b8bd4"/><circle cx="29" cy="22" r="2" fill="#3b8bd4"/>'
-  +'<path d="M18 31 Q24 36 30 31" stroke="#8a6a12" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="21.5" y="33" width="3" height="4" rx=".5" fill="#fff" stroke="#c9a625" stroke-width=".8"/><rect x="25" y="33" width="3" height="4" rx=".5" fill="#fff" stroke="#c9a625" stroke-width=".8"/>',
-  /* 章鱼哥：青绿长脸、大鼻子、没精神 */
-  '<ellipse cx="24" cy="19" rx="13" ry="12" fill="#8fcdbf" stroke="#5c9c8f" stroke-width="1.5"/><ellipse cx="19" cy="17" rx="4" ry="5" fill="#fff" stroke="#5c9c8f" stroke-width="1"/><ellipse cx="29" cy="17" rx="4" ry="5" fill="#fff" stroke="#5c9c8f" stroke-width="1"/>'
-  +'<circle cx="19" cy="17" r="1.7" fill="#b2534a"/><circle cx="29" cy="17" r="1.7" fill="#b2534a"/><path d="M24 20 Q31 25 30 32 Q24 35 20 32" fill="#a9ded0" stroke="#5c9c8f" stroke-width="1.5"/>'
-  +'<path d="M20 38 Q24 36 28 38" stroke="#4b7d73" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
-  /* 派大星：粉色五角星 */
-  '<path d="M24 4 L30 16 L44 17 L34 26 L38 40 L24 33 L10 40 L14 26 L4 17 L18 16 Z" fill="#f5a6bd" stroke="#d77a98" stroke-width="1.5" stroke-linejoin="round"/>'
-  +'<circle cx="19" cy="21" r="2" fill="#333"/><circle cx="29" cy="21" r="2" fill="#333"/><path d="M19 28 Q24 32 29 28" stroke="#b45f7e" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
-  /* 珊迪：白色头盔 + 棕脸 */
-  '<circle cx="24" cy="24" r="17" fill="#fff" stroke="#c9d6df" stroke-width="2"/><circle cx="24" cy="25" r="11" fill="#dba878"/><circle cx="20" cy="23" r="2" fill="#333"/><circle cx="28" cy="23" r="2" fill="#333"/>'
-  +'<path d="M20 29 Q24 33 28 29" stroke="#8c5f3c" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M8 18 Q24 5 40 18" stroke="#7ac0d8" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="40" cy="10" r="3" fill="#8ed36b"/>',
-  /* 小蜗：黄身 + 粉壳 + 眼柄 */
-  '<ellipse cx="22" cy="35" rx="13" ry="7" fill="#f3d98a" stroke="#c9ad56" stroke-width="1.5"/><circle cx="30" cy="24" r="10" fill="#f08fa6" stroke="#c86583" stroke-width="1.5"/><path d="M30 15 A9 9 0 0 0 30 33" fill="none" stroke="#d97d99" stroke-width="2"/>'
-  +'<path d="M12 32 L10 24 M17 31 L17 22" stroke="#c9ad56" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="23" r="2.6" fill="#fff" stroke="#c9ad56" stroke-width="1"/><circle cx="17" cy="21" r="2.6" fill="#fff" stroke="#c9ad56" stroke-width="1"/>'
-  +'<circle cx="10" cy="23" r="1" fill="#333"/><circle cx="17" cy="21" r="1" fill="#333"/>',
-  /* 痞老板：绿色独眼 + 触角 */
-  '<path d="M15 15 L13 8 M33 15 L35 8" stroke="#5f8c33" stroke-width="2" stroke-linecap="round"/><ellipse cx="24" cy="27" rx="10" ry="12" fill="#8fbf55" stroke="#5f8c33" stroke-width="1.5"/>'
-  +'<circle cx="24" cy="20" r="7" fill="#fff" stroke="#5f8c33" stroke-width="1.2"/><circle cx="24" cy="20" r="3" fill="#333"/><path d="M18 35 Q24 39 30 35" stroke="#4b7327" stroke-width="1.8" fill="none" stroke-linecap="round"/>'
+  /* 周一 小白困困上岗 */
+  WH+SLEEP+'<ellipse cx="24.5" cy="25" rx="2.1" ry="1.6" fill="#4a4036"/><path d="M5 41 H43" fill="none" '+S+'/>'+Z,
+  /* 周二 小棕抱箱搬砖 */
+  BH+FACE+BLUSH+'<rect x="12" y="32" width="24" height="12" rx="2" fill="#f6d98a" '+S+'/><path d="M12 37 H36" fill="none" '+S+'/>',
+  /* 周三 小白昏昏沉沉 */
+  WH+'<path d="M17 19 l5 5 M22 19 l-5 5 M27 19 l5 5 M32 19 l-5 5" fill="none" stroke="#4a4036" stroke-width="1.8" stroke-linecap="round"/>'
+   +'<ellipse cx="24.5" cy="27" rx="2" ry="1.5" fill="#4a4036"/><path d="M21 31 Q24.5 29 28 31" fill="none" '+S+'/>'
+   +'<path d="M34 6 a5 5 0 1 1 -4 7" fill="none" stroke="#8a7a5c" stroke-width="1.8" stroke-linecap="round"/>',
+  /* 周四 小棕举星星满心期待 */
+  BH+FACE+BLUSH+'<path d="M39 10 l2 4 4 .5 -3 3 .8 4 -3.8-2 -3.8 2 .8-4 -3-3 4-.5 Z" fill="#f7d94a" '+S+'/>'
+   +'<path d="M36 34 Q42 30 41 23" fill="none" '+S+'/>',
+  /* 周五 双狗快乐开挂 */
+  '<g transform="translate(-1,10) scale(.62)">'+WH+FACE+'</g><g transform="translate(19,10) scale(.62)">'+BH+FACE+'</g>'
+   +'<path d="M24 12 C20 7 15 10 17 14 C19 17 24 20 24 20 C24 20 29 17 31 14 C33 10 28 7 24 12 Z" fill="#f7b6c2" '+S+'/>',
+  /* 周六 小白照常上班敲键盘 */
+  WH+FACE+'<rect x="9" y="34" width="30" height="9" rx="2" fill="#e9f3fa" '+S+'/>'
+   +'<path d="M14 38 h20 M17 34 v9 M24 34 v9 M31 34 v9" fill="none" stroke="#9ab8c9" stroke-width="1.2"/>',
+  /* 周日 双狗单休回血 */
+  '<g transform="translate(3,4) scale(.72)">'+BH+SLEEP+'</g>'
+   +'<path d="M4 38 h40" fill="none" '+S+'/><rect x="6" y="29" width="12" height="9" rx="3" fill="#cfe9d5" '+S+'/>'+Z
  ];
  return '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">'+A[((i%7)+7)%7]+'</svg>';
 }
-/* 电量 + 人物动画状态条（日历下方，当前星期高亮） */
+/* 电量 + 线条小狗动态状态条（日历下方，当前星期高亮；周日单休「休」、周六「班」） */
 function bbWeekHTML(){
  var nowDow=(new Date().getDay()+6)%7,DN='一二三四五六日',h='';
  for(var i=0;i<7;i++){
-  var m=bbMood(i),c=bbBatColor(m.pct);
-  h+='<span class="bb-d'+(i===nowDow?' on':'')+'" title="周'+DN.charAt(i)+' · 电量 '+m.pct+'% · '+m.ch+(i===0?'（心情不好）':'')+' · '+m.txt+'">'
+  var m=bbMood(i),c=bbBatColor(m.pct),rest=i===6,work=i===5;
+  h+='<span class="bb-d'+(i===nowDow?' on':'')+'" title="周'+DN.charAt(i)+' · 电量 '+m.pct+'% · 线条小狗·'+m.ch+' · '+m.txt+(rest?' · 单休':'')+'">'
    +'<span class="bb-bat"><i><b style="width:'+m.pct+'%;background:'+c+'"></b></i></span>'
    +'<span class="bb-pct">'+m.pct+'%</span><span class="bb-ch">'+bbCharSVG(i)+'</span>'
-   +'<span class="bb-dow">周'+DN.charAt(i)+'</span><span class="bb-t">'+m.txt+'</span></span>';
+   +'<span class="bb-dow">周'+DN.charAt(i)+'</span><span class="bb-t">'+m.txt+'</span>'
+   +(rest?'<span class="bb-mark rest">休</span>':(work?'<span class="bb-mark work">班</span>':''))+'</span>';
  }
  return '<div class="bb-week">'+h+'</div>';
 }
-/* 今天未完成任务数：决定当天「比奇堡人物动画」的快慢（待办/记录/新品/纪要 + 当天订单/回款） */
+/* 今天未完成任务数：决定当天「线条小狗动画」的快慢（待办/记录/新品/纪要 + 当天订单/回款） */
 function bbTodayTasks(){
   var td=today(),s=schedAll(),n=0,i;
   for(i=0;i<s.length;i++)if(!s[i].done&&String(s[i].date||'')===td)n++;
@@ -3649,7 +3673,8 @@ function dashWeekHTML(a){
     }
     if(its.length>3)th+='<div class="wtodo more">…还有 '+(its.length-3)+' 项</div>';
     rows+='<div class="wsch-row'+(ds===a.td?' today':'')+'"><span class="wsch-day" style="cursor:pointer" onclick="dashDay(\''+ds+'\')" title="点击编辑当日日程">周'+WEEK[i]
-      +'<small>'+p2(dt.getMonth()+1)+'/'+p2(dt.getDate())+'</small></span>'
+      +'<small>'+p2(dt.getMonth()+1)+'/'+p2(dt.getDate())+'</small>'
+      +(i===6?'<span class="wsch-mark rest">休</span>':(i===5?'<span class="wsch-mark work">班</span>':''))+'</span>'
       +'<span class="wsch-main"><span class="wsch-ev">'+evh+'</span>'+th+'</span></div>';
   }
   return '<div class="wsch"><div><div class="tl" style="margin-top:2px">'+rows+'</div>'
@@ -3673,18 +3698,21 @@ function dashMiniCal(a){
   for(i=0;i<fdow;i++)g+='<span class="dd"></span>';
   var dowToday=(new Date().getDay()+6)%7,DN='一二三四五六日',mm=bbMood(dowToday);
   for(var d=1;d<=dim;d++){var ds=y+'-'+p2(m+1)+'-'+p2(d);
+    /* 每周单休：星期日红圈「休」，星期六蓝圈「班」（参考线条小狗日历口径） */
+    var wd=new Date(y,m,d).getDay(),rest=wd===0,work=wd===6;
+    var mk=rest?'<i class="dd-mark rest">休</i>':(work?'<i class="dd-mark work">班</i>':'');
     if(ds===today()){
-      /* 当天不显示日期数字，用当天星期对应的比奇堡人物 + 电量表示（任务多则人物浮动更快） */
+      /* 当天不显示日期数字，用当天星期对应的线条小狗动态 + 电量表示（任务多则小狗浮动更快） */
       var tn=bbTodayTasks();
-      g+='<span class="dd day tdy bb-today '+(tn?'bb-busy':'bb-done')+'" onclick="dashDay(\''+ds+'\')" title="今天 · 周'+DN.charAt(dowToday)+' · '+mm.ch+' · 电量 '+mm.pct+'%'+(dowToday===0?'（心情不好）':'')+(tn?' · '+tn+' 项任务进行中':' · 任务已清空')+' · 点击编辑 '+ds+' 的日程">'
+      g+='<span class="dd day tdy bb-today'+(rest?' sun':(work?' sat':''))+' '+(tn?'bb-busy':'bb-done')+'" onclick="dashDay(\''+ds+'\')" title="今天 · 周'+DN.charAt(dowToday)+' · 线条小狗·'+mm.ch+' · 电量 '+mm.pct+'%'+(rest?' · 单休':'')+(tn?' · '+tn+' 项任务进行中':' · 任务已清空')+' · 点击编辑 '+ds+' 的日程">'
         +'<span class="bb-today-ch">'+bbCharSVG(dowToday)+'</span>'
         +'<span class="bb-today-bat"><i style="width:'+mm.pct+'%;background:'+bbBatColor(mm.pct)+'"></i></span>'
-        +'<span class="bb-bubbles"><i></i><i></i><i></i></span></span>';
+        +mk+'<span class="bb-bubbles"><i></i><i></i><i></i></span></span>';
     }
-    else g+='<span class="dd day'+(ev[ds]?' ev':'')+'" onclick="dashDay(\''+ds+'\')" title="点击编辑 '+ds+' 的日程">'+d+'</span>';
+    else g+='<span class="dd day'+(ev[ds]?' ev':'')+(rest?' sun':(work?' sat':''))+'" onclick="dashDay(\''+ds+'\')" title="点击编辑 '+ds+' 的日程"><b class="dd-n">'+d+'</b>'+mk+'</span>';
   }
   return '<div class="mcal"><div class="mcal-nav"><button class="btn ghost sm" onclick="calShift(-1)">‹</button>'
-    +'<b style="font-size:13px">'+y+' 年 '+(m+1)+' 月</b><button class="btn ghost sm" onclick="calShift(1)">›</button>'
+    +'<b class="mcal-title">'+y+' 年 '+(m+1)+' 月</b><button class="btn ghost sm" onclick="calShift(1)">›</button>'
     +(_calShift?'<button class="btn ghost sm" onclick="calNow()">本月</button>':'')+'</div><div class="mcal-g">'+g+'</div></div>';
 }
 /* 点击日历某天 → 当日日程编辑窗（订单/回款/物流只读展示，待办/记录/新品可编辑） */
@@ -4655,7 +4683,7 @@ function renderDash(c){
     /* 顶部统计卡：仅「本月回款任务」（含回款百分比圆环） */
     h+=dashStatHTML(a);
 
-    /* 待办与日程合一，不分别体现：左 = 日历 + 电量/比奇堡人物状态；右 = 快捷添加 + 逾期提醒 + 周历日程（待办落在具体日期内） */
+    /* 待办与日程合一，不分别体现：左 = 日历 + 电量/线条小狗状态；右 = 快捷添加 + 逾期提醒 + 周历日程（待办落在具体日期内） */
     var pendN=schedAll().filter(function(x){return !x.done;}).length;
     h+='<div class="card c-combo"><div class="card-hd"><h3><span class="hd-ic">周</span>打工人周计划</h3><div class="sp">'
       +'<span class="tag'+(pendN?' c1':'')+'">'+a.td.replace(/-/g,'/')+' · '+pendN+' 项</span>'
