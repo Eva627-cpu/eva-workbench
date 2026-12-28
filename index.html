@@ -1172,7 +1172,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261228g',_verChecking=false;
+var APP_VER='20261228h',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -3650,13 +3650,16 @@ function dashSchTopHTML(){
 }
 /* 线条小狗打工人一周（每周单休：星期日休息、周六照常上班）
    口径参考《线条小狗计划日历》：电量 + 小狗动态 + 红圈「休」/蓝圈「班」；纯展示不写库，日程里不出现表情 */
+/* 电量按「打工人一周上班心情」排布（周一~周日，周日单休）：
+   周一低电上岗 → 周二搬砖略回 → 周三周中最低谷（不再归零）→ 周四见周末曙光回升
+   → 周五快乐开挂近满格 → 周六照常上班回落 → 周日单休回血充满 */
 var BB_MOOD=[
  {pct:30, ch:'小白',txt:'打卡上岗'},
- {pct:50, ch:'小棕',txt:'努力搬砖'},
- {pct:0,  ch:'小白',txt:'昏昏沉沉'},
- {pct:70, ch:'小棕',txt:'满心期待'},
- {pct:100,ch:'双狗',txt:'快乐开挂'},
- {pct:85, ch:'小白',txt:'周六照常'},
+ {pct:45, ch:'小棕',txt:'努力搬砖'},
+ {pct:15, ch:'小白',txt:'昏昏沉沉'},
+ {pct:65, ch:'小棕',txt:'满心期待'},
+ {pct:95, ch:'双狗',txt:'快乐开挂'},
+ {pct:55, ch:'小白',txt:'周六照常'},
  {pct:100,ch:'双狗',txt:'单休回血'}
 ];
 function bbMood(i){return BB_MOOD[((i%7)+7)%7];}
