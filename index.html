@@ -1174,7 +1174,7 @@ setInterval(autoPull,20000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)autoPull();});
 window.addEventListener('focus',function(){autoPull();});
 /* ---- 版本自检：发布新版后自动刷新本机页面，避免手机浏览器缓存旧版（改 APP_VER 即发布新版标记） ---- */
-var APP_VER='20261229b',_verChecking=false;
+var APP_VER='20270101a',_verChecking=false;
 function checkVer(){
   if(_verChecking||document.hidden||!/github\.io$/.test(location.hostname))return;
   _verChecking=true;
@@ -9994,18 +9994,19 @@ function prodStdOptsHTML(std){
 }
 /* ===== 项目部价格标准：返点/返利金额计算（列表与导出同源；百分比字段为百分数，供货价/促销为元/盒） =====
    明细列表口径（列表与导出金额列同源）：开票价格 = 供货价×(1−票折)、达标返利 = 供货价×返点、
-   底价 = 供货价×(1−票折−返点)、提成 = 底价×提点、达标奖励 = 底价×奖励返点（见 prodSybListBase/prodSybAmt）。
+   底价 = 供货价×(1−票折−返点)−促销、提成 = 底价×提点、达标奖励 = 底价×奖励返点（见 prodSybListBase/prodSybAmt）。
    订单/回款「项目部价格」档带出的自动底价仍沿用 prodSybBasePrice 原口径（联动未改）。 */
 function prodSybN(r,k){var v=parseFloat(r&&r[k]);return isNaN(v)?0:v;}
 function prodSybBase(r){
   return prodSybN(r,'sybSupplyPrice')*(1-prodSybN(r,'sybInvoiceRebate')/100-prodSybN(r,'sybNetRebate')/100)
     -prodSybN(r,'sybPromo');
 }
-/* 明细列表口径的底价 = 供货价 × (1 − 票折 − 达标返点)：不减促销、不扣提成/奖励。
-   列表「底价」列、提成、达标奖励与导出金额列共用这一基数（列表与导出同源）。 */
+/* 明细列表口径的底价 = 供货价 × (1 − 票折 − 达标返利) − 促销（元/盒）；不扣提成/奖励。
+   列表「底价」列、提成、达标奖励与导出金额列共用这一基数（列表与导出同源）。
+   与订单/回款联动的代理商返点基数 prodSybBase() 同口径；联动自动底价 prodSybBasePrice() 仍按原口径。 */
 function prodSybListBase(r){
   var s=prodSybN(r,'sybSupplyPrice');
-  return s>0?s*(1-prodSybN(r,'sybInvoiceRebate')/100-prodSybN(r,'sybNetRebate')/100):0;
+  return s>0?s*(1-prodSybN(r,'sybInvoiceRebate')/100-prodSybN(r,'sybNetRebate')/100)-prodSybN(r,'sybPromo'):0;
 }
 /* 项目部底价 = [供货价 × (1−开票票折−达标返利) − 促销] × (1−底价提成−达标奖励)，三位小数；
    与四个金额列共用「代理商返点基数」口径（商业三项先扣，代理商两项按扣后基数计算） */
@@ -10085,7 +10086,7 @@ function prodColsS(tab){
     {key:'agentRebate',label:'返点',hgroup:'2026年价格',money:true,fmt:function(r){return prodPctCell(r,'agentRebate');}}
   ];
   /* 项目部价格 7 列（明细列表口径）：供货价 → 开票价格=供货价×(1−票折) → 达标返利=供货价×返点
-     → 促销 → 底价=供货价×(1−票折−返点) → 提成=底价×提点 → 达标奖励=底价×奖励返点 */
+     → 促销 → 底价=供货价×(1−票折−返点)−促销 → 提成=底价×提点 → 达标奖励=底价×奖励返点 */
   var sybCols=[
     {key:'sybSupplyPrice',label:'供货价',hgroup:'项目部价格',money:true,fmt:function(r){return prodPrice(r,'sybSupplyPrice');}},
     {key:'sybInvoiceRebate',label:'开票价格',hgroup:'项目部价格',money:true,fmt:function(r){return prodSybCell(r,'sybInvoiceRebate');}},
